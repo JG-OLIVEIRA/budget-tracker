@@ -58,7 +58,8 @@ body {
   h1,
   h2 {
     font-family: var(--font-display), Georgia, serif;
-    font-optical-sizing: auto;
+    /* Bodoni em tamanho óptico de texto: hairlines mais grossas, legíveis na tela. */
+    font-variation-settings: "opsz" 11;
     font-weight: 600;
     letter-spacing: -0.005em;
     line-height: 1.15;
@@ -178,7 +179,8 @@ body {
 
   .denominacao {
     font-family: var(--font-display), Georgia, serif;
-    font-optical-sizing: auto;
+    /* Bodoni em tamanho óptico de texto: hairlines mais grossas, legíveis na tela. */
+    font-variation-settings: "opsz" 11;
     font-weight: 600;
     font-size: clamp(3rem, 10vw, 4.75rem);
     line-height: 1;
