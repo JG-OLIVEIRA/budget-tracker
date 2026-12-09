@@ -10,18 +10,19 @@ export function LoginForm({ error }: { error?: string }) {
 
   if (state.status === "sent") {
     return (
-      <p role="status" className="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
-        {state.message}
-      </p>
+      <div role="status">
+        <p className="font-semibold text-confirmado">Link enviado.</p>
+        <p>{state.message}</p>
+      </div>
     );
   }
 
   const message = state.status === "error" ? state.message : error;
 
   return (
-    <form action={action} className="flex flex-col gap-3">
-      <label htmlFor="email" className="text-sm font-medium">
-        E-mail
+    <form action={action} className="flex flex-col">
+      <label htmlFor="email" className="text-sm font-semibold text-grafite">
+        Seu e-mail
       </label>
       <input
         id="email"
@@ -30,20 +31,22 @@ export function LoginForm({ error }: { error?: string }) {
         autoComplete="email"
         required
         placeholder="voce@exemplo.com"
-        className="rounded-lg border border-neutral-300 bg-transparent px-3 py-2 outline-none focus:border-neutral-900 dark:border-neutral-700 dark:focus:border-neutral-100"
+        aria-invalid={message ? true : undefined}
+        aria-describedby={message ? "email-erro" : undefined}
+        className="campo-pauta"
       />
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-lg bg-neutral-900 px-4 py-2 font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900"
-      >
-        {pending ? "Enviando…" : "Enviar link de acesso"}
-      </button>
       {message && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p id="email-erro" role="alert" className="text-sm font-medium text-margem">
           {message}
         </p>
       )}
+      <button
+        type="submit"
+        disabled={pending}
+        className="mt-linha h-linha self-start rounded-full bg-tinta px-5 font-semibold text-folha transition-opacity hover:opacity-90 disabled:opacity-60"
+      >
+        {pending ? "Enviando link…" : "Enviar link de acesso"}
+      </button>
     </form>
   );
 }
