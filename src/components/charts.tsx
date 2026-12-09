@@ -11,10 +11,13 @@ export function CategoryBars({
   stats,
   attentionIds,
   month,
+  base = "",
 }: {
   stats: CategoryStat[];
   attentionIds: Set<string>;
   month: string;
+  /** Prefixo das rotas ("/convidado" no modo convidado). */
+  base?: string;
 }) {
   const visible = stats.filter((s) => s.actualCents > 0 || (s.meanCents ?? 0) > 0);
   if (!visible.length) return <p className="text-grafite">Nenhum gasto neste mês ainda.</p>;
@@ -39,7 +42,7 @@ export function CategoryBars({
           return (
             <li key={s.categoryId}>
               <Link
-                href={`/gastos?mes=${month.slice(0, 7)}&categoria=${s.categoryId}`}
+                href={`${base}/gastos?mes=${month.slice(0, 7)}&categoria=${s.categoryId}`}
                 className="group block rounded-md focus-visible:outline-offset-4"
                 title={tip}
               >

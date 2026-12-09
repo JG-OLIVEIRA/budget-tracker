@@ -2,6 +2,9 @@ import "server-only";
 import type { Db } from "./auth";
 import { analyze, type Analysis } from "./attention";
 import { addMonths, monthEnd, monthOf } from "./format";
+import { incomeForMonth } from "./income";
+
+export { incomeForMonth };
 import {
   CATEGORY_COLUMNS,
   EXPENSE_COLUMNS,
@@ -10,17 +13,6 @@ import {
   type Expense,
   type Income,
 } from "./types";
-
-/** Renda de um mês: salários recorrentes vigentes + entradas avulsas daquele mês. */
-export function incomeForMonth(incomes: Income[], month: string) {
-  const end = monthEnd(month);
-  const items = incomes.filter((i) =>
-    i.recurring
-      ? i.received_on <= end && (!i.ended_on || i.ended_on >= month)
-      : monthOf(i.received_on) === month,
-  );
-  return { totalCents: items.reduce((s, i) => s + i.amount_cents, 0), items };
-}
 
 export async function loadCategories(db: Db, opts?: { includeArchived?: boolean }) {
   let q = db.from("categories").select(CATEGORY_COLUMNS).order("name");

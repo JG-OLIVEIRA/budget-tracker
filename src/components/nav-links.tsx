@@ -12,16 +12,19 @@ const LINKS = [
   { href: "/relatorios", label: "Resumos" },
 ] as const;
 
-export function NavLinks({ reviewCount }: { reviewCount: number }) {
+export function NavLinks({ reviewCount, base = "" }: { reviewCount: number; base?: string }) {
   const pathname = usePathname();
+  // Convidado: sem resumos mensais (precisam da IA).
+  const links = base ? LINKS.filter((l) => l.href !== "/relatorios") : LINKS;
   return (
     <ul className="flex gap-1">
-      {LINKS.map((l) => {
-        const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
+      {links.map((l) => {
+        const href = l.href === "/" ? base || "/" : `${base}${l.href}`;
+        const active = l.href === "/" ? pathname === href : pathname.startsWith(href);
         return (
           <li key={l.href}>
             <Link
-              href={l.href}
+              href={href}
               aria-current={active ? "page" : undefined}
               className={`inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold whitespace-nowrap ${
                 active ? "bg-tinta text-folha" : "text-grafite hover:text-tinta"

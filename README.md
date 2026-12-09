@@ -59,6 +59,8 @@ Controle de gastos pessoal em que a IA categoriza os lançamentos, aponta as cat
 - **Categorias (`/categorias`)**: criar, renomear, mudar cor, arquivar, mesclar; regras por estabelecimento (aprendidas após 2 correções iguais, ou manuais).
 - **Resumos (`/relatorios`)**: fechamento mensal. É gerado sozinho na primeira visita ao painel nos 7 primeiros dias do mês, ou sob demanda.
 
+**Modo convidado (`/convidado`)**: link "Entrar como convidado" no login. Mesmas telas (painel, gastos, renda, revisar, categorias), sem conta: os dados ficam no `localStorage` do navegador e não vão ao servidor. Não usa a Claude API (para ninguém gastar sua chave sem login): a categoria vem de palavras-chave e das regras aprendidas com as correções. Sem cards de sugestão nem resumos mensais. Exporta CSV/JSON e tem "Apagar dados".
+
 Sem cron: as sugestões são recalculadas quando o painel abre, se surgiu um sinal novo (no máximo 1×/hora) ou se passou 1 dia.
 
 ## Estrutura
@@ -72,8 +74,12 @@ src/
     pipeline.ts            # regra → Claude com few-shot → "Outros / revisar"; correções e regras
     attention.ts           # sinais de atenção e score (desvio, outlier, duplicidade, assinatura, frequência)
     ai/                    # chamadas à Claude: categorização, sugestões, resumo mensal
+    guest/                 # modo convidado: store em localStorage, categorização por palavras-chave
   app/
     (app)/                 # páginas logadas: painel, gastos, renda, revisar, categorias, relatórios
+    convidado/             # as mesmas telas no modo convidado
+  components/views/        # telas compartilhadas pelos dois modos (recebem os dados prontos)
+  components/api-context   # operações: Server Actions (logado) ou localStorage (convidado)
     actions/               # Server Actions (validam sessão e entrada)
     api/exportar/          # exportação CSV/JSON
     login/  auth/          # magic link

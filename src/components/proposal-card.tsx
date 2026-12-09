@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { acceptProposal, rejectProposal } from "@/app/actions/categories";
+import { useApi } from "./api-context";
 import { formatBRL } from "@/lib/format";
 import type { ActionResult, Category } from "@/lib/types";
 
@@ -18,12 +18,13 @@ export function ProposalCard({
   categories: Category[];
 }) {
   const [mode, setMode] = useState<"idle" | "rename" | "reject">("idle");
+  const { api } = useApi();
   const [acceptState, accept, accepting] = useActionState(
-    (prev: ActionResult | null, fd: FormData) => acceptProposal(prev, fd),
+    (prev: ActionResult | null, fd: FormData) => api.acceptProposal(prev, fd),
     null,
   );
   const [rejectState, reject, rejecting] = useActionState(
-    (prev: ActionResult | null, fd: FormData) => rejectProposal(prev, fd),
+    (prev: ActionResult | null, fd: FormData) => api.rejectProposal(prev, fd),
     null,
   );
   const error = (acceptState && !acceptState.ok && acceptState.error) || (rejectState && !rejectState.ok && rejectState.error);

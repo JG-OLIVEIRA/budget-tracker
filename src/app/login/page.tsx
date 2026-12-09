@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { LoginForm } from "./login-form";
@@ -17,6 +18,12 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <Suspense fallback={<LoginForm />}>
             <LoginBody searchParams={searchParams} />
           </Suspense>
+        </div>
+        <div className="mt-linha border-t border-pauta pt-[calc(var(--linha)-1px)]">
+          <Link href="/convidado" className="link">
+            Entrar como convidado
+          </Link>
+          <p className="text-sm text-grafite">Sem conta: os dados ficam só neste navegador, sem IA.</p>
         </div>
       </div>
     </main>

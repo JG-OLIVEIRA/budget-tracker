@@ -30,6 +30,22 @@ export function normalizeMerchant(name: string | null | undefined): string | nul
   return n.length >= 2 ? n.slice(0, 60) : null;
 }
 
+/** Tipos de lugar: sozinhos não identificam o estabelecimento ("padaria" ≠ "padaria pão quente"). */
+const GENERIC_PLACES = new Set([
+  "padaria", "mercado", "supermercado", "farmacia", "drogaria", "posto", "loja", "restaurante",
+  "lanchonete", "bar", "cafe", "cafeteria", "pizzaria", "acougue", "hortifruti", "academia",
+  "salao", "barbearia", "petshop", "pet", "livraria", "hotel", "clinica", "oficina", "lavanderia",
+]);
+
+/**
+ * Chave do estabelecimento para regras: marca de uma palavra fica só ela ("uber"),
+ * tipo de lugar leva o nome junto ("padaria pao quente").
+ */
+export function merchantKeyFor(keys: string[]): string | null {
+  if (!keys.length) return null;
+  return GENERIC_PLACES.has(keys[0]) ? keys[keys.length - 1] : keys[0];
+}
+
 export type LocalParse = {
   amountCents: number | null;
   spentOn: string;

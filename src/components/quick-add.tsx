@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { previewExpense, saveExpense } from "@/app/actions/expenses";
+import { useApi } from "./api-context";
 import { centsToInput, formatBRL } from "@/lib/format";
 import type { Draft } from "@/lib/pipeline";
 import type { Category } from "@/lib/types";
@@ -17,6 +17,7 @@ export function QuickAdd({ categories, today }: { categories: Category[]; today:
   const [pending, start] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
+  const { api, guest } = useApi();
 
   function reset(message?: string | null) {
     setDraft(null);
@@ -33,7 +34,7 @@ export function QuickAdd({ categories, today }: { categories: Category[]; today:
     setError(null);
     setNotice(null);
     start(async () => {
-      const res = await previewExpense(text);
+      const res = await api.previewExpense(text);
       if (!res.ok) {
         setError(res.error);
         return;
@@ -58,7 +59,7 @@ export function QuickAdd({ categories, today }: { categories: Category[]; today:
     e.preventDefault();
     if (!draft || !edit || pending) return;
     start(async () => {
-      const res = await saveExpense({
+      const res = await api.saveExpense({
         rawText: draft.rawText,
         description: edit.description,
         amount: edit.amount,
@@ -140,8 +141,8 @@ export function QuickAdd({ categories, today }: { categories: Category[]; today:
         >
           <p className="text-sm text-grafite">
             {draft.source === "rule" && "Pela sua regra: "}
-            {draft.source === "ai" && "A IA sugere: "}
-            {draft.source === "fallback" && "Sem IA agora: "}
+            {draft.source === "ai" && (guest ? "Sugestão: " : "A IA sugere: ")}
+            {draft.source === "fallback" && (guest ? "Sem palpite: " : "Sem IA agora: ")}
             <strong className="text-tinta">{suggested?.name ?? "sem categoria"}</strong>
             {draft.confidence !== null && ` · ${Math.round(draft.confidence * 100)}%`}
             {draft.reason && <span className="block leading-6">{draft.reason}</span>}
@@ -222,7 +223,7 @@ export function QuickAdd({ categories, today }: { categories: Category[]; today:
           </div>
           {changed && (
             <p className="mt-2 text-sm leading-6 text-grafite">
-              Sua escolha vai ser registrada como correção, para a IA aprender.
+              Sua escolha vai ser registrada como correção, para o app aprender.
             </p>
           )}
           <PaymentOptions />

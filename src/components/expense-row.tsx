@@ -1,13 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import {
-  confirmExpense,
-  deleteExpense,
-  recategorizeExpense,
-  setExpenseCategory,
-  updateExpense,
-} from "@/app/actions/expenses";
+import { useApi } from "./api-context";
 import { centsToInput, dateLabel, formatBRL } from "@/lib/format";
 import type { Category, Expense } from "@/lib/types";
 import { PaymentOptions } from "./quick-add";
@@ -27,6 +21,7 @@ export function ExpenseRow({
   const [editing, setEditing] = useState(false);
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const { api, guest } = useApi();
   const category = categories.find((c) => c.id === expense.category_id);
   const options = categories.filter((c) => !c.archived || c.id === expense.category_id);
 
@@ -73,7 +68,7 @@ export function ExpenseRow({
             className="campo h-9 flex-1 text-sm sm:w-48"
             value={expense.category_id ?? ""}
             disabled={pending}
-            onChange={(e) => e.target.value && run(() => setExpenseCategory(expense.id, e.target.value))}
+            onChange={(e) => e.target.value && run(() => api.setExpenseCategory(expense.id, e.target.value))}
           >
             {!expense.category_id && <option value="">Sem categoria</option>}
             {options.map((c) => (
@@ -96,15 +91,15 @@ export function ExpenseRow({
       {showReview && expense.needs_review && (
         <div className="mt-2 flex flex-wrap items-center gap-2 pl-5">
           {expense.ai_reason && <p className="w-full text-sm leading-6 text-grafite">{expense.ai_reason}</p>}
-          <button className="botao h-9 text-sm" disabled={pending} onClick={() => run(() => confirmExpense(expense.id))}>
+          <button className="botao h-9 text-sm" disabled={pending} onClick={() => run(() => api.confirmExpense(expense.id))}>
             Está certo: {category?.name ?? "sem categoria"}
           </button>
           <button
             className="botao-sec h-9 text-sm"
             disabled={pending}
-            onClick={() => run(() => recategorizeExpense(expense.id))}
+            onClick={() => run(() => api.recategorizeExpense(expense.id))}
           >
-            Perguntar à IA de novo
+            {guest ? "Tentar de novo" : "Perguntar à IA de novo"}
           </button>
         </div>
       )}
@@ -128,7 +123,7 @@ export function ExpenseRow({
             if (msg) setMessage({ text: msg });
           }}
           onDelete={() =>
-            confirm(`Excluir “${expense.description}”?`) && run(() => deleteExpense(expense.id))
+            confirm(`Excluir “${expense.description}”?`) && run(() => api.deleteExpense(expense.id))
           }
         />
       )}
@@ -149,8 +144,9 @@ function EditForm({
   onDone: (message: string | null) => void;
   onDelete: () => void;
 }) {
-  const [state, action, pending] = useActionState(async (prev: Awaited<ReturnType<typeof updateExpense>> | null, fd: FormData) => {
-    const res = await updateExpense(prev, fd);
+  const { api } = useApi();
+  const [state, action, pending] = useActionState(async (prev: Awaited<ReturnType<typeof api.updateExpense>> | null, fd: FormData) => {
+    const res = await api.updateExpense(prev, fd);
     if (res.ok) onDone(res.data.message);
     return res;
   }, null);

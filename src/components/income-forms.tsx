@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState, useTransition } from "react";
-import { changeSalary, deleteIncome, endIncome, saveIncome } from "@/app/actions/incomes";
+import { useApi } from "./api-context";
 import type { ActionResult } from "@/lib/types";
 
 function Feedback({ state, ok }: { state: ActionResult | null; ok: string }) {
@@ -16,8 +16,9 @@ function Feedback({ state, ok }: { state: ActionResult | null; ok: string }) {
 /** Cadastro do salário (recorrente) ou de uma entrada avulsa. */
 export function IncomeForm({ recurring, today }: { recurring: boolean; today: string }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const { api } = useApi();
   const [state, action, pending] = useActionState(async (prev: ActionResult | null, fd: FormData) => {
-    const res = await saveIncome(prev, fd);
+    const res = await api.saveIncome(prev, fd);
     if (res.ok) formRef.current?.reset();
     return res;
   }, null);
@@ -65,10 +66,11 @@ export function IncomeForm({ recurring, today }: { recurring: boolean; today: st
 /** Ajusta o valor do salário a partir deste mês, mantendo os meses anteriores. */
 export function SalaryActions({ id, description }: { id: string; description: string }) {
   const [open, setOpen] = useState(false);
+  const { api } = useApi();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [state, action, saving] = useActionState(async (prev: ActionResult | null, fd: FormData) => {
-    const res = await changeSalary(prev, fd);
+    const res = await api.changeSalary(prev, fd);
     if (res.ok) setOpen(false);
     return res;
   }, null);
@@ -85,7 +87,7 @@ export function SalaryActions({ id, description }: { id: string; description: st
           onClick={() =>
             confirm(`Parar de contar “${description}” a partir deste mês? Os meses anteriores continuam com ele.`) &&
             start(async () => {
-              const res = await endIncome(id);
+              const res = await api.endIncome(id);
               if (!res.ok) setError(res.error);
             })
           }
@@ -116,6 +118,7 @@ export function SalaryActions({ id, description }: { id: string; description: st
 }
 
 export function DeleteIncomeButton({ id, description }: { id: string; description: string }) {
+  const { api } = useApi();
   const [pending, start] = useTransition();
   return (
     <button
@@ -124,7 +127,7 @@ export function DeleteIncomeButton({ id, description }: { id: string; descriptio
       onClick={() =>
         confirm(`Apagar “${description}” de todos os meses?`) &&
         start(async () => {
-          await deleteIncome(id);
+          await api.deleteIncome(id);
         })
       }
     >
