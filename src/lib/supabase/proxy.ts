@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "./env";
 
-const PUBLIC_PATHS = ["/login", "/auth"];
+// /convidado: modo sem conta, dados só no navegador.
+const PUBLIC_PATHS = ["/login", "/auth", "/convidado"];
 
 /** Renova a sessão a cada requisição e manda visitantes sem login para /login. */
 export async function updateSession(request: NextRequest) {

@@ -2,7 +2,7 @@ import "server-only";
 import type { Db } from "./auth";
 import { aiEnabled, describeAiError } from "./ai/client";
 import { categorizeWithAi } from "./ai/categorize";
-import { normalizeMerchant, parseLocal } from "./parse-local";
+import { merchantKeyFor, normalizeMerchant, parseLocal } from "./parse-local";
 import { addDays } from "./format";
 import { CATEGORY_COLUMNS, type Category } from "./types";
 
@@ -89,7 +89,7 @@ export async function analyzeText(db: Db, rawText: string, today: string): Promi
         categories: categories.map((c) => c.name),
         fewShots: (fewShots ?? []) as { raw_text: string; category_name: string }[],
       });
-      const merchantNormalized = normalizeMerchant(ai.merchant) ?? local.merchantKeys[0] ?? null;
+      const merchantNormalized = normalizeMerchant(ai.merchant) ?? merchantKeyFor(local.merchantKeys);
 
       // A IA pode reconhecer um estabelecimento que já tem regra com outro nome no texto.
       const aiRule = merchantNormalized ? await findRule(db, [merchantNormalized], categories) : null;
@@ -126,7 +126,7 @@ export async function analyzeText(db: Db, rawText: string, today: string): Promi
     amountCents: local.amountCents,
     spentOn: local.spentOn,
     merchant: null,
-    merchantNormalized: local.merchantKeys[0] ?? null,
+    merchantNormalized: merchantKeyFor(local.merchantKeys),
     categoryId: outros?.id ?? null,
     confidence: null,
     reason: aiEnabled() ? "IA indisponível no momento; revise a categoria." : "IA desativada (sem ANTHROPIC_API_KEY).",

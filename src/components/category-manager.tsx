@@ -1,14 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import {
-  createCategory,
-  deleteRule,
-  mergeCategories,
-  saveRule,
-  setCategoryArchived,
-  updateCategory,
-} from "@/app/actions/categories";
+import { useApi } from "./api-context";
 import type { ActionResult, Category, MerchantRule } from "@/lib/types";
 
 function ErrorText({ state }: { state: ActionResult | null }) {
@@ -20,8 +13,9 @@ function ErrorText({ state }: { state: ActionResult | null }) {
 }
 
 export function NewCategoryForm() {
+  const { api } = useApi();
   const [state, action, pending] = useActionState(
-    (prev: ActionResult | null, fd: FormData) => createCategory(prev, fd),
+    (prev: ActionResult | null, fd: FormData) => api.createCategory(prev, fd),
     null,
   );
   return (
@@ -52,14 +46,15 @@ export function CategoryItem({
   count: number;
 }) {
   const [mode, setMode] = useState<"idle" | "edit" | "merge">("idle");
+  const { api } = useApi();
   const [pending, start] = useTransition();
   const [editState, edit, saving] = useActionState(async (prev: ActionResult | null, fd: FormData) => {
-    const res = await updateCategory(prev, fd);
+    const res = await api.updateCategory(prev, fd);
     if (res.ok) setMode("idle");
     return res;
   }, null);
   const [mergeState, merge, merging] = useActionState(
-    (prev: ActionResult | null, fd: FormData) => mergeCategories(prev, fd),
+    (prev: ActionResult | null, fd: FormData) => api.mergeCategories(prev, fd),
     null,
   );
 
@@ -86,7 +81,7 @@ export function CategoryItem({
           <button
             className="botao-sec h-8 px-3 text-sm"
             disabled={pending}
-            onClick={() => start(async () => void (await setCategoryArchived(category.id, !category.archived)))}
+            onClick={() => start(async () => void (await api.setCategoryArchived(category.id, !category.archived)))}
           >
             {category.archived ? "Reativar" : "Arquivar"}
           </button>
@@ -144,8 +139,9 @@ export function CategoryItem({
 }
 
 export function RuleForm({ categories, rule }: { categories: Category[]; rule?: MerchantRule }) {
+  const { api } = useApi();
   const [state, action, pending] = useActionState(
-    (prev: ActionResult | null, fd: FormData) => saveRule(prev, fd),
+    (prev: ActionResult | null, fd: FormData) => api.saveRule(prev, fd),
     null,
   );
   return (
@@ -185,6 +181,7 @@ export function RuleForm({ categories, rule }: { categories: Category[]; rule?: 
 
 export function RuleItem({ rule, categories }: { rule: MerchantRule; categories: Category[] }) {
   const [editing, setEditing] = useState(false);
+  const { api } = useApi();
   const [pending, start] = useTransition();
   const cat = categories.find((c) => c.id === rule.category_id);
   return (
@@ -203,7 +200,7 @@ export function RuleItem({ rule, categories }: { rule: MerchantRule; categories:
         <button
           className="botao-sec h-8 px-3 text-sm"
           disabled={pending}
-          onClick={() => start(async () => void (await deleteRule(rule.id)))}
+          onClick={() => start(async () => void (await api.deleteRule(rule.id)))}
         >
           Remover
         </button>

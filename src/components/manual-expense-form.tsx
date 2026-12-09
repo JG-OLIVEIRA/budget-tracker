@@ -1,16 +1,17 @@
 "use client";
 
 import { useActionState, useRef } from "react";
-import { createExpenseManual } from "@/app/actions/expenses";
+import { useApi } from "./api-context";
 import type { Category } from "@/lib/types";
 import { PaymentOptions } from "./quick-add";
 
 /** Formulário estruturado (RF1.3). Sem categoria escolhida, a IA categoriza pela descrição. */
 export function ManualExpenseForm({ categories, today }: { categories: Category[]; today: string }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const { api, guest } = useApi();
   const [state, action, pending] = useActionState(
-    async (prev: Awaited<ReturnType<typeof createExpenseManual>> | null, fd: FormData) => {
-      const res = await createExpenseManual(prev, fd);
+    async (prev: Awaited<ReturnType<typeof api.createExpenseManual>> | null, fd: FormData) => {
+      const res = await api.createExpenseManual(prev, fd);
       if (res.ok) formRef.current?.reset();
       return res;
     },
@@ -34,7 +35,7 @@ export function ManualExpenseForm({ categories, today }: { categories: Category[
       <label className="flex flex-col">
         <span className="rotulo">Categoria</span>
         <select name="categoryId" className="campo" defaultValue="">
-          <option value="">Deixar a IA escolher</option>
+          <option value="">{guest ? "Escolher automaticamente" : "Deixar a IA escolher"}</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
