@@ -43,14 +43,14 @@ export function CategoryBars({
             <li key={s.categoryId}>
               <Link
                 href={`${base}/gastos?mes=${month.slice(0, 7)}&categoria=${s.categoryId}`}
-                className="group block rounded-md focus-visible:outline-offset-4"
+                className="group block focus-visible:outline-offset-4"
                 title={tip}
               >
                 <div className="flex items-baseline justify-between gap-3 text-sm leading-6">
                   <span className="flex min-w-0 items-center gap-2 font-semibold">
                     <span className="truncate group-hover:underline">{s.name}</span>
                     {attention && (
-                      <span className="shrink-0 rounded-full border border-alerta px-1.5 text-xs leading-5 font-bold text-alerta">
+                      <span className="shrink-0 border border-alerta px-1.5 text-xs leading-5 font-bold text-alerta">
                         <span aria-hidden>▲ </span>atenção
                       </span>
                     )}
@@ -62,9 +62,9 @@ export function CategoryBars({
                     )}
                   </span>
                 </div>
-                <div className="relative h-3 rounded-r bg-papel" aria-hidden>
+                <div className="relative h-3 bg-folha" aria-hidden>
                   <div
-                    className="h-full rounded-r-[4px] transition-[filter] group-hover:brightness-110"
+                    className="h-full transition-[filter] group-hover:brightness-110"
                     style={{ width: `${Math.max(pct, 0.8)}%`, background: s.color }}
                   />
                   {meanPct !== null && (
@@ -108,13 +108,13 @@ export function TrendBars({
               {proj && (
                 <div
                   aria-hidden
-                  className="absolute inset-x-0 bottom-0 rounded-t-[4px] border-2 border-dashed border-fio"
+                  className="absolute inset-x-0 bottom-0 border-2 border-dashed border-fio"
                   style={{ height: `${(proj / max) * 100}%` }}
                 />
               )}
               <div
                 aria-hidden
-                className={`relative rounded-t-[4px] ${isCurrent ? "bg-tinta" : "bg-tinta/35 group-hover:bg-tinta/55"}`}
+                className={`relative ${isCurrent ? "bg-tinta" : "bg-tinta/35 group-hover:bg-tinta/55"}`}
                 style={{ height: `${Math.max((t.totalCents / max) * 100, t.totalCents ? 1.5 : 0)}%` }}
               />
             </div>

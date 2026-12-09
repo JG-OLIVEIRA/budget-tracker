@@ -152,7 +152,7 @@ function EditForm({
   }, null);
 
   return (
-    <form action={action} className="mt-2 grid gap-3 rounded-lg bg-papel/60 p-3 sm:grid-cols-2">
+    <form action={action} className="mt-2 grid gap-3 bg-folha p-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={expense.id} />
       <label className="flex flex-col sm:col-span-2">
         <span className="rotulo">Descrição</span>

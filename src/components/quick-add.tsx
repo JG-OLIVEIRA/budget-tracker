@@ -136,7 +136,7 @@ export function QuickAdd({ categories, today }: { categories: Category[]; today:
           onKeyDown={(e) => {
             if (e.key === "Escape") reset();
           }}
-          className="mt-4 rounded-lg border border-fio bg-papel/60 p-3"
+          className="mt-4 border-l-4 border-destaque bg-folha p-3"
           aria-label="Prévia do gasto"
         >
           <p className="text-sm text-grafite">

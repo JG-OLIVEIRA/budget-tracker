@@ -5,7 +5,6 @@ import type { Category, Expense } from "@/lib/types";
 import { QuickAdd } from "../quick-add";
 import { CategoryBars, TrendBars } from "../charts";
 import { ExpenseRow } from "../expense-row";
-import { Roseta } from "../roseta";
 
 /**
  * Painel do mês. Puro: recebe os dados prontos, para servir ao modo logado
@@ -77,9 +76,8 @@ export function DashboardView({
         </nav>
       </div>
 
-      <section aria-label="Resumo do mês" className="cedula">
-        <Roseta seed={Number(month.slice(5, 7))} className="cedula-roseta" />
-        <p className="rotulo">
+      <section aria-label="Resumo do mês" className="manchete">
+        <p className="chapeu">
           {incomeCents ? (isCurrent ? "Sobra até agora" : "Sobra do mês") : isCurrent ? "Gasto até hoje" : "Gasto no mês"}
         </p>
         <p className={`denominacao ${incomeCents && left < 0 ? "text-alerta" : ""}`}>
@@ -131,13 +129,13 @@ export function DashboardView({
         </p>
       </section>
 
-      <section className="cartao px-5 py-4" aria-label="Anotar gasto">
+      <section className="cartao" aria-label="Anotar gasto">
         <QuickAdd categories={active} today={today} />
       </section>
 
       {reportSlot}
 
-      <section aria-labelledby="atencao-titulo" className="flex flex-col gap-3">
+      <section aria-labelledby="atencao-titulo" className="flex flex-col gap-3 border-t border-tinta/25 pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="atencao-titulo" className="text-2xl">
             Onde o dinheiro está escapando
@@ -153,10 +151,10 @@ export function DashboardView({
         {analysis.attention.length > 0 ? (
           <ul className="grid gap-3 md:grid-cols-3">
             {analysis.attention.map((c) => (
-              <li key={c.categoryId} className="cartao border-l-[3px] border-l-alerta">
+              <li key={c.categoryId} className="cartao border-t-alerta">
                 <p className="flex items-start justify-between gap-2">
                   <strong className="leading-6">{c.name}</strong>
-                  <span className="valor mt-0.5 shrink-0 rounded-full border border-alerta px-2 text-xs leading-5 font-semibold whitespace-nowrap text-alerta">
+                  <span className="valor mt-0.5 shrink-0 border border-alerta px-2 text-xs leading-5 font-semibold whitespace-nowrap text-alerta">
                     atenção {c.score}
                   </span>
                 </p>

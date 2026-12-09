@@ -131,7 +131,7 @@ function ReportView({ month, content, isCurrent }: { month: string; content: Rep
       ) : null}
 
       {ai?.recommendations.length ? (
-        <section className="rounded-lg border-l-4 border-confirmado bg-papel/60 p-3">
+        <section className="border-l-4 border-confirmado bg-folha p-3">
           <h3 className="font-bold">Para o próximo mês</h3>
           <ol className="list-decimal pl-5 leading-7">
             {ai.recommendations.map((r, i) => (
