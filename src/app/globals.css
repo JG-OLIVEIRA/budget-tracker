@@ -121,4 +121,93 @@ body {
     outline: none;
     border-bottom-color: var(--margem);
   }
+
+  /* Superfície lisa (sem pauta) para painéis com conteúdo de alturas variadas. */
+  .cartao {
+    background: var(--folha);
+    border-radius: 0.75rem;
+    padding: 1rem 1.25rem;
+  }
+
+  /* Campo com borda, para formulários compactos fora da pauta. */
+  .campo {
+    height: 2.5rem;
+    width: 100%;
+    min-width: 0;
+    background: var(--folha);
+    border: 1px solid var(--pauta);
+    border-radius: 0.5rem;
+    padding: 0 0.75rem;
+    color: var(--tinta);
+    line-height: 2.5rem;
+  }
+
+  .campo:focus-visible {
+    outline: 2px solid var(--tinta);
+    outline-offset: 0;
+  }
+
+  .botao {
+    display: inline-flex;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    background: var(--tinta);
+    padding: 0 1.25rem;
+    font-weight: 600;
+    color: var(--folha);
+    white-space: nowrap;
+    transition: opacity 120ms;
+  }
+
+  .botao:hover {
+    opacity: 0.9;
+  }
+
+  .botao:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+
+  .botao-sec {
+    display: inline-flex;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 9999px;
+    border: 1px solid var(--pauta);
+    padding: 0 1rem;
+    font-weight: 600;
+    color: var(--tinta);
+    white-space: nowrap;
+  }
+
+  .botao-sec:hover {
+    border-color: var(--tinta);
+  }
+
+  .botao-sec:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+
+  .link {
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--pauta);
+  }
+
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .rotulo {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--grafite);
+  }
 }
