@@ -17,7 +17,7 @@ export function CategoriesView({
   return (
     <>
       <section className="cartao flex flex-col gap-3" aria-labelledby="cat-titulo">
-        <h2 id="cat-titulo" className="text-xl font-bold">
+        <h2 id="cat-titulo" className="text-2xl">
           Categorias
         </h2>
         <NewCategoryForm />
@@ -38,7 +38,7 @@ export function CategoriesView({
 
       <section className="cartao flex flex-col gap-3" aria-labelledby="regras-titulo">
         <div>
-          <h2 id="regras-titulo" className="text-xl font-bold">
+          <h2 id="regras-titulo" className="text-2xl">
             Regras por estabelecimento
           </h2>
           <p className="text-sm text-grafite">

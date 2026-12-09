@@ -2,7 +2,7 @@
  * Sinais de atenção (RF4), calculados em código. A IA só explica e prioriza;
  * todo número que ela cita sai daqui.
  */
-import { addMonths, daysInMonth, monthOf } from "./format";
+import { addMonths, daysInMonth, monthOf, shortDate } from "./format";
 import type { Category, SignalType } from "./types";
 
 export type ExpenseLite = {
@@ -145,11 +145,16 @@ export function analyze(input: {
         let score = 30 + 40 * Math.min(pct, 1) + 10 * Math.min(z / 3, 1);
         const rising = hist.length >= 3 && hist.every((v, i) => i === 0 || v >= hist[i - 1]) && hist.at(-1)! > hist[0];
         if (rising) score += 10;
+        // Sem gasto nenhum no histórico, "X% acima de R$ 0" não diz nada: é categoria nova.
+        const isNew = mu === 0;
+        if (isNew && mine.length <= 1) score = Math.min(score, 35);
         catSignals.push({
           type: "deviation",
           categoryId,
           score: clampScore(score),
-          summary: `${cat.name}: ${isCurrentMonth ? "projeção de" : "total de"} ${brl(projected)} no mês, ${Math.round(pct * 100)}% acima da média de ${brl(Math.round(mu))} dos últimos ${historyMonths} meses${rising ? " (vem subindo mês a mês)" : ""}.`,
+          summary: isNew
+            ? `${cat.name}: ${brl(actual)} neste mês, sem gastos nessa categoria nos últimos ${historyMonths} meses.`
+            : `${cat.name}: ${isCurrentMonth ? "projeção de" : "total de"} ${brl(projected)} no mês, ${Math.round(pct * 100)}% acima da média de ${brl(Math.round(mu))} dos últimos ${historyMonths} meses${rising ? " (vem subindo mês a mês)" : ""}.`,
           payload: {
             actual_cents: actual,
             projected_cents: projected,
@@ -207,7 +212,7 @@ export function analyze(input: {
             type: "outlier",
             categoryId,
             score: clampScore(35 + 10 * Math.min(e.amount_cents / med / 3 - 1, 3)),
-            summary: `${cat.name}: “${e.description}” de ${brl(e.amount_cents)} em ${e.spent_on}, ${round1(e.amount_cents / med)}× o valor típico (${brl(med)}).`,
+            summary: `${cat.name}: “${e.description}” de ${brl(e.amount_cents)} em ${shortDate(e.spent_on)}, ${round1(e.amount_cents / med)}× o valor típico (${brl(med)}).`,
             payload: { expense_id: e.id, amount_cents: e.amount_cents, median_cents: med },
           });
         }
@@ -248,7 +253,7 @@ export function analyze(input: {
           type: "duplicate",
           categoryId: a.category_id,
           score: 50,
-          summary: `Possível gasto duplicado: “${a.description}” de ${brl(a.amount_cents)} em ${a.spent_on} e ${b.spent_on}.`,
+          summary: `Possível gasto duplicado: “${a.description}” de ${brl(a.amount_cents)} em ${shortDate(a.spent_on)} e ${shortDate(b.spent_on)}.`,
           payload: { expense_ids: [a.id, b.id], amount_cents: a.amount_cents },
         };
         signals.push(s);

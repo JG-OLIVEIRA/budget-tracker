@@ -29,31 +29,31 @@ export function IncomeView({
       <section className="cartao grid gap-3 sm:grid-cols-3" aria-label={`Resumo de ${monthLabel(month)}`}>
         <div>
           <p className="rotulo">Renda de {monthLabel(month)}</p>
-          <p className="valor text-2xl font-extrabold">{formatBRL(current.totalCents)}</p>
+          <p className="valor font-display text-[1.75rem] leading-tight font-semibold">{formatBRL(current.totalCents)}</p>
         </div>
         <div>
           <p className="rotulo">Gasto até hoje</p>
-          <p className="valor text-2xl font-extrabold">{formatBRL(spent)}</p>
+          <p className="valor font-display text-[1.75rem] leading-tight font-semibold">{formatBRL(spent)}</p>
         </div>
         <div>
           <p className="rotulo">Sobra</p>
-          <p className={`valor text-2xl font-extrabold ${current.totalCents - spent < 0 ? "text-margem" : ""}`}>
+          <p className={`valor font-display text-[1.75rem] leading-tight font-semibold ${current.totalCents - spent < 0 ? "text-alerta" : ""}`}>
             {formatBRL(current.totalCents - spent)}
           </p>
         </div>
       </section>
 
       <section className="cartao flex flex-col gap-3" aria-labelledby="salario-titulo">
-        <h2 id="salario-titulo" className="text-xl font-bold">
+        <h2 id="salario-titulo" className="text-2xl">
           Salário
         </h2>
         {salaries.length > 0 && (
           <ul className="flex flex-col gap-3">
             {salaries.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-start justify-between gap-3 border-b border-pauta pb-3">
+              <li key={s.id} className="flex flex-wrap items-start justify-between gap-3 border-b border-fio pb-3">
                 <div>
                   <p className="font-semibold">{s.description}</p>
-                  <p className="valor text-2xl font-extrabold">{formatBRL(s.amount_cents)}</p>
+                  <p className="valor font-display text-[1.75rem] leading-tight font-semibold">{formatBRL(s.amount_cents)}</p>
                   <p className="text-sm text-grafite">Todo mês, desde {monthLabel(s.received_on).toLowerCase()}</p>
                 </div>
                 <SalaryActions id={s.id} description={s.description} />
@@ -72,7 +72,7 @@ export function IncomeView({
       </section>
 
       <section className="cartao flex flex-col gap-3" aria-labelledby="extras-titulo">
-        <h2 id="extras-titulo" className="text-xl font-bold">
+        <h2 id="extras-titulo" className="text-2xl">
           Outras entradas
         </h2>
         <p className="text-sm text-grafite">Valores que entram uma vez só: freela, 13º, bônus, reembolso. Contam só no mês da data.</p>
@@ -80,7 +80,7 @@ export function IncomeView({
         {extras.length > 0 && (
           <ul>
             {extras.slice(0, 30).map((i) => (
-              <li key={i.id} className="flex items-center justify-between gap-3 border-b border-pauta py-2 last:border-b-0">
+              <li key={i.id} className="flex items-center justify-between gap-3 border-b border-fio py-2 last:border-b-0">
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{i.description}</span>
                   <span className="text-sm text-grafite">{dateLabel(i.received_on, today)}</span>
@@ -97,12 +97,12 @@ export function IncomeView({
 
       {pastSalaries.length > 0 && (
         <section className="cartao" aria-labelledby="hist-titulo">
-          <h2 id="hist-titulo" className="text-lg font-bold">
+          <h2 id="hist-titulo" className="text-xl">
             Salários anteriores
           </h2>
           <ul>
             {pastSalaries.map((s) => (
-              <li key={s.id} className="flex items-center justify-between gap-3 border-b border-pauta py-2 last:border-b-0">
+              <li key={s.id} className="flex items-center justify-between gap-3 border-b border-fio py-2 last:border-b-0">
                 <span className="text-sm">
                   {s.description}: {monthLabel(s.received_on).toLowerCase()} a {monthLabel(monthOf(s.ended_on!)).toLowerCase()}
                 </span>

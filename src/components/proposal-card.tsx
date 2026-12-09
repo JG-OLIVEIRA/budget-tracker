@@ -99,7 +99,7 @@ export function ProposalCard({
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-margem">
+        <p role="alert" className="text-sm text-alerta">
           {error}
         </p>
       )}

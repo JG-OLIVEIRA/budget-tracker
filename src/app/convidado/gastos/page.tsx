@@ -11,7 +11,7 @@ import { GuestLoading } from "../loading-state";
 export default function GuestExpensesPage() {
   return (
     <main className="flex flex-col gap-6">
-      <h1 className="text-3xl font-extrabold tracking-tight">Gastos</h1>
+      <h1>Gastos</h1>
       <Suspense fallback={<GuestLoading />}>
         <Body />
       </Suspense>

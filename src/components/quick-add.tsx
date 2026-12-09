@@ -108,19 +108,19 @@ export function QuickAdd({ categories, today }: { categories: Category[]; today:
             autoComplete="off"
             enterKeyHint="go"
             maxLength={300}
-            className="campo-pauta"
+            className="campo-grande"
             aria-describedby={error ? "qa-erro" : undefined}
           />
         </div>
         {!draft && (
-          <button type="submit" disabled={pending || !text.trim()} className="botao mb-[-0.25rem]">
+          <button type="submit" disabled={pending || !text.trim()} className="botao mb-1">
             {pending ? "Lendo…" : "Anotar"}
           </button>
         )}
       </form>
 
       {error && (
-        <p id="qa-erro" role="alert" className="text-sm font-medium text-margem">
+        <p id="qa-erro" role="alert" className="text-sm font-medium text-alerta">
           {error}
         </p>
       )}
@@ -136,7 +136,7 @@ export function QuickAdd({ categories, today }: { categories: Category[]; today:
           onKeyDown={(e) => {
             if (e.key === "Escape") reset();
           }}
-          className="mt-4 rounded-lg border border-pauta bg-papel/60 p-3"
+          className="mt-4 rounded-lg border border-fio bg-papel/60 p-3"
           aria-label="Prévia do gasto"
         >
           <p className="text-sm text-grafite">
@@ -154,7 +154,7 @@ export function QuickAdd({ categories, today }: { categories: Category[]; today:
             </p>
           )}
           {draft.needsReview && !draft.proposedCategory && !changed && (
-            <p className="text-sm leading-6 text-margem">Confiança baixa: o gasto vai para a fila de revisão.</p>
+            <p className="text-sm leading-6 text-alerta">Confiança baixa: o gasto vai para a fila de revisão.</p>
           )}
 
           <div className="mt-2 grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">

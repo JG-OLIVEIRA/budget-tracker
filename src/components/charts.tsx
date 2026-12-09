@@ -5,7 +5,7 @@ import { formatBRL, monthLabel } from "@/lib/format";
 /**
  * Distribuição por categoria (RF6): barra = gasto do mês na cor da categoria,
  * traço = média histórica. O nome e o valor vêm sempre escritos, então a cor
- * nunca é a única pista. Categorias em atenção ganham o rótulo na cor da margem.
+ * nunca é a única pista. Categorias em atenção ganham o rótulo na cor de alerta.
  */
 export function CategoryBars({
   stats,
@@ -50,7 +50,7 @@ export function CategoryBars({
                   <span className="flex min-w-0 items-center gap-2 font-semibold">
                     <span className="truncate group-hover:underline">{s.name}</span>
                     {attention && (
-                      <span className="shrink-0 rounded-full border border-margem px-1.5 text-xs leading-5 font-bold text-margem">
+                      <span className="shrink-0 rounded-full border border-alerta px-1.5 text-xs leading-5 font-bold text-alerta">
                         <span aria-hidden>▲ </span>atenção
                       </span>
                     )}
@@ -108,7 +108,7 @@ export function TrendBars({
               {proj && (
                 <div
                   aria-hidden
-                  className="absolute inset-x-0 bottom-0 rounded-t-[4px] border-2 border-dashed border-pauta"
+                  className="absolute inset-x-0 bottom-0 rounded-t-[4px] border-2 border-dashed border-fio"
                   style={{ height: `${(proj / max) * 100}%` }}
                 />
               )}

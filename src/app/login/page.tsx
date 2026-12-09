@@ -3,28 +3,28 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { LoginForm } from "./login-form";
+import { Roseta } from "@/components/roseta";
 
 export const metadata = { title: "Entrar no Budget Tracker" };
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-linha">
-      <div className="folha">
-        <h1 className="text-[2rem] leading-[calc(var(--linha)*2)] font-extrabold tracking-tight">
-          Budget Tracker
-        </h1>
-        <p className="text-grafite">Sua caderneta de gastos. Entre com um link enviado por e-mail.</p>
-        <div className="mt-linha">
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12">
+      <div className="cedula px-7 py-8">
+        <Roseta seed={5} className="cedula-roseta canto" />
+        <h1 className="text-[2.5rem]">Budget Tracker</h1>
+        <p className="mt-2 text-grafite">Anote seus gastos como fala. Entre com um link enviado por e-mail.</p>
+        <div className="mt-8">
           <Suspense fallback={<LoginForm />}>
             <LoginBody searchParams={searchParams} />
           </Suspense>
         </div>
-        <div className="mt-linha border-t border-pauta pt-[calc(var(--linha)-1px)]">
-          <Link href="/convidado" className="link">
-            Entrar como convidado
-          </Link>
-          <p className="text-sm text-grafite">Sem conta: os dados ficam só neste navegador, sem IA.</p>
-        </div>
+      </div>
+      <div className="mt-6 px-1">
+        <Link href="/convidado" className="link">
+          Entrar como convidado
+        </Link>
+        <p className="text-sm text-grafite">Sem conta: os dados ficam só neste navegador, sem IA.</p>
       </div>
     </main>
   );

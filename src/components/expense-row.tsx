@@ -35,7 +35,7 @@ export function ExpenseRow({
   }
 
   return (
-    <li className="border-b border-pauta py-2 last:border-b-0">
+    <li className="border-b border-fio py-2 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span
           aria-hidden
@@ -50,7 +50,7 @@ export function ExpenseRow({
             {dateLabel(expense.spent_on, today)}
             {expense.payment_method && ` · ${expense.payment_method}`}
             {expense.needs_review && (
-              <span className="font-semibold text-margem">
+              <span className="font-semibold text-alerta">
                 {" "}
                 · revisar
                 {expense.ai_confidence !== null && ` (${Math.round(expense.ai_confidence * 100)}%)`}
@@ -107,7 +107,7 @@ export function ExpenseRow({
       {message && (
         <p
           role={message.error ? "alert" : "status"}
-          className={`pl-5 text-sm leading-6 ${message.error ? "text-margem" : "font-semibold text-confirmado"}`}
+          className={`pl-5 text-sm leading-6 ${message.error ? "text-alerta" : "font-semibold text-confirmado"}`}
         >
           {message.text}
         </p>
@@ -197,7 +197,7 @@ function EditForm({
         <PaymentOptions />
       </label>
       {state && !state.ok && (
-        <p role="alert" className="text-sm text-margem sm:col-span-2">
+        <p role="alert" className="text-sm text-alerta sm:col-span-2">
           {state.error}
         </p>
       )}
@@ -208,7 +208,7 @@ function EditForm({
         <button type="button" className="botao-sec" onClick={() => onDone(null)}>
           Cancelar
         </button>
-        <button type="button" className="botao-sec ml-auto text-margem" onClick={onDelete}>
+        <button type="button" className="botao-sec ml-auto text-alerta" onClick={onDelete}>
           Excluir
         </button>
       </div>

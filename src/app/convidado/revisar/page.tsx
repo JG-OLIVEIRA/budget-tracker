@@ -14,7 +14,7 @@ export default function GuestReviewPage() {
   return (
     <main className="flex flex-col gap-6">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight">Revisar</h1>
+        <h1>Revisar</h1>
         <p className="text-grafite">
           Gastos que o app não soube categorizar com certeza. Cada correção ensina o app.
         </p>

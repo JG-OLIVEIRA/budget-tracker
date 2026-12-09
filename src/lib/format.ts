@@ -87,12 +87,18 @@ export function parseMonthParam(value: string | string[] | undefined): string | 
 
 export function monthLabel(month: string, opts?: { short?: boolean }) {
   const d = new Date(`${month}T12:00:00Z`);
-  const label = new Intl.DateTimeFormat("pt-BR", {
-    month: opts?.short ? "short" : "long",
-    year: opts?.short ? "2-digit" : "numeric",
-    timeZone: "UTC",
-  }).format(d);
+  if (opts?.short) {
+    // "Jul/26": cabe embaixo de uma barra estreita do gráfico.
+    const mon = new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" }).format(d).replace(".", "");
+    return `${mon.charAt(0).toUpperCase()}${mon.slice(1)}/${month.slice(2, 4)}`;
+  }
+  const label = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(d);
   return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** "08/12" para citar dias dentro de frases. */
+export function shortDate(iso: string) {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 }
 
 export function dateLabel(iso: string, today?: string) {

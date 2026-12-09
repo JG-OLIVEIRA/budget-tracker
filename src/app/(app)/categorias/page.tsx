@@ -10,7 +10,7 @@ export const metadata = { title: "Categorias · Budget Tracker" };
 export default function CategoriesPage() {
   return (
     <main className="flex flex-col gap-6">
-      <h1 className="text-3xl font-extrabold tracking-tight">Categorias e regras</h1>
+      <h1>Categorias e regras</h1>
       <Suspense fallback={<p className="text-grafite">Carregando categorias…</p>}>
         <CategoriesBody />
       </Suspense>

@@ -10,7 +10,7 @@ export const metadata = { title: "Resumos mensais · Budget Tracker" };
 export default function ReportsPage({ searchParams }: PageProps<"/relatorios">) {
   return (
     <main className="flex flex-col gap-6">
-      <h1 className="text-3xl font-extrabold tracking-tight">Resumos mensais</h1>
+      <h1>Resumos mensais</h1>
       <Suspense fallback={<p className="text-grafite">Carregando resumos…</p>}>
         <ReportsBody searchParams={searchParams} />
       </Suspense>
@@ -72,7 +72,7 @@ async function ReportsBody({ searchParams }: Pick<PageProps<"/relatorios">, "sea
 
       {missing.length > 0 && (
         <section className="cartao flex flex-col gap-3" aria-labelledby="gerar-titulo">
-          <h2 id="gerar-titulo" className="text-lg font-bold">
+          <h2 id="gerar-titulo" className="text-xl">
             Gerar resumo
           </h2>
           <div className="flex flex-wrap gap-3">
@@ -93,7 +93,7 @@ function ReportView({ month, content, isCurrent }: { month: string; content: Rep
     <article className="cartao flex flex-col gap-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold">{monthLabel(month)}</h2>
+          <h2 className="text-3xl">{monthLabel(month)}</h2>
           <p className="text-sm text-grafite">
             Gerado em {new Date(content.generatedAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
             {isCurrent && " · mês ainda em andamento"}
@@ -147,7 +147,7 @@ function ReportView({ month, content, isCurrent }: { month: string; content: Rep
         <h3 className="font-bold">Onde foi o dinheiro</h3>
         <ul>
           {facts.topCategories.map((c) => (
-            <li key={c.category} className="flex justify-between border-b border-pauta py-1 last:border-b-0">
+            <li key={c.category} className="flex justify-between border-b border-fio py-1 last:border-b-0">
               <span>{c.category}</span>
               <span className="valor">
                 {formatBRL(c.totalCents)} <span className="text-grafite">· {Math.round(c.share * 100)}%</span>
@@ -164,7 +164,7 @@ function Stat({ label, value, danger }: { label: string; value: string; danger?:
   return (
     <div>
       <dt className="rotulo">{label}</dt>
-      <dd className={`valor text-xl font-extrabold ${danger ? "text-margem" : ""}`}>{value}</dd>
+      <dd className={`valor font-display text-2xl leading-tight font-semibold ${danger ? "text-alerta" : ""}`}>{value}</dd>
     </div>
   );
 }
@@ -184,12 +184,12 @@ function ChangeList({
       {items.length ? (
         <ul>
           {items.map((c) => (
-            <li key={c.category} className="flex justify-between gap-3 border-b border-pauta py-1 last:border-b-0">
+            <li key={c.category} className="flex justify-between gap-3 border-b border-fio py-1 last:border-b-0">
               <span>{c.category}</span>
               <span className="valor text-sm">
                 {formatBRL(c.fromCents, { compact: true })} → {formatBRL(c.toCents, { compact: true })}
                 {c.pct !== null && (
-                  <strong className={up ? "text-margem" : "text-confirmado"}>
+                  <strong className={up ? "text-alerta" : "text-confirmado"}>
                     {" "}
                     {c.pct > 0 ? "+" : ""}
                     {c.pct}%

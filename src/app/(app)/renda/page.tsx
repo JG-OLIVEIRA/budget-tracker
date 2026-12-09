@@ -11,7 +11,7 @@ export default function IncomePage() {
   return (
     <main className="flex flex-col gap-6">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight">Renda</h1>
+        <h1>Renda</h1>
         <p className="text-grafite">Seu salário e outras entradas, para o painel mostrar quanto sobra no mês.</p>
       </div>
       <Suspense fallback={<p className="text-grafite">Carregando renda…</p>}>

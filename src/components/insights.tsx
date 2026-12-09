@@ -17,7 +17,7 @@ export function InsightCard({ insight, categoryName }: { insight: Insight; categ
   }
 
   return (
-    <article className="cartao flex flex-col gap-1 border-l-4 border-margem">
+    <article className="cartao flex flex-col gap-1 border-l-[3px] border-l-alerta">
       {categoryName && <p className="rotulo leading-6">{categoryName}</p>}
       <h3 className="text-lg font-bold leading-7">{insight.title}</h3>
       <p className="leading-6">{insight.body}</p>
@@ -44,7 +44,7 @@ export function InsightCard({ insight, categoryName }: { insight: Insight; categ
         </button>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-margem">
+        <p role="alert" className="text-sm text-alerta">
           {error}
         </p>
       )}
@@ -129,7 +129,7 @@ export function ReportButton({
         {pending ? "Gerando resumo…" : label}
       </button>
       {error && (
-        <p role="alert" className="text-sm text-margem">
+        <p role="alert" className="text-sm text-alerta">
           {error}
         </p>
       )}

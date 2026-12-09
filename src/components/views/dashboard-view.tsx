@@ -5,6 +5,7 @@ import type { Category, Expense } from "@/lib/types";
 import { QuickAdd } from "../quick-add";
 import { CategoryBars, TrendBars } from "../charts";
 import { ExpenseRow } from "../expense-row";
+import { Roseta } from "../roseta";
 
 /**
  * Painel do mês. Puro: recebe os dados prontos, para servir ao modo logado
@@ -52,9 +53,9 @@ export function DashboardView({
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="-mb-2 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[2.5rem] leading-[1.1] font-extrabold tracking-tight">{monthLabel(month)}</h1>
+          <h1>{monthLabel(month)}</h1>
           {!isCurrent && (
             <p className="text-sm text-grafite">
               Mês encerrado.{" "}
@@ -66,81 +67,79 @@ export function DashboardView({
         </div>
         <nav aria-label="Trocar de mês" className="flex gap-2">
           <Link href={`${root}?mes=${prevMonth.slice(0, 7)}`} className="botao-sec h-9 text-sm">
-            ← {monthLabel(prevMonth, { short: true })}
+            <span aria-hidden>‹</span> {monthLabel(prevMonth, { short: true })}
           </Link>
           {month < currentMonth && (
             <Link href={`${root}?mes=${addMonths(month, 1).slice(0, 7)}`} className="botao-sec h-9 text-sm">
-              {monthLabel(addMonths(month, 1), { short: true })} →
+              {monthLabel(addMonths(month, 1), { short: true })} <span aria-hidden>›</span>
             </Link>
           )}
         </nav>
       </div>
 
-      <section className="folha" aria-label="Anotar gasto">
+      <section aria-label="Resumo do mês" className="cedula">
+        <Roseta seed={Number(month.slice(5, 7))} className="cedula-roseta" />
+        <p className="rotulo">
+          {incomeCents ? (isCurrent ? "Sobra até agora" : "Sobra do mês") : isCurrent ? "Gasto até hoje" : "Gasto no mês"}
+        </p>
+        <p className={`denominacao ${incomeCents && left < 0 ? "text-alerta" : ""}`}>
+          <Money cents={incomeCents ? left : spent} />
+        </p>
+        <div className="mt-4 flex max-w-[30rem] flex-col gap-1 leading-7">
+          {incomeCents ? (
+            <p>
+              Da renda de <strong className="valor">{formatBRL(incomeCents)}</strong>,{" "}
+              <strong className="valor">{formatBRL(spent)}</strong> {isCurrent ? "já foram" : "foram"} em{" "}
+              {monthExpenses.length} lançamento{monthExpenses.length === 1 ? "" : "s"} (
+              {Math.round((spent / incomeCents) * 100)}%).
+              {isCurrent && projected > spent && (
+                <>
+                  {" "}
+                  No ritmo atual, o mês fecha em <strong className="valor">{formatBRL(projected)}</strong> e sobram{" "}
+                  <strong className={`valor ${leftProjected < 0 ? "text-alerta" : ""}`}>{formatBRL(leftProjected)}</strong>.
+                </>
+              )}
+            </p>
+          ) : (
+            <p>
+              {monthExpenses.length} lançamento{monthExpenses.length === 1 ? "" : "s"}
+              {isCurrent && projected > spent && (
+                <>
+                  . No ritmo atual, o mês fecha em <strong className="valor">{formatBRL(projected)}</strong>
+                </>
+              )}
+              . Informe a renda para ver quanto sobra.
+            </p>
+          )}
+          {vsMean !== null && (
+            <p className="text-grafite">
+              <span
+                className={`valor font-semibold ${vsMean > 0.1 ? "text-alerta" : vsMean < -0.05 ? "text-confirmado" : "text-tinta"}`}
+              >
+                {vsMean > 0 ? "+" : ""}
+                {Math.round(vsMean * 100)}%
+              </span>{" "}
+              {isCurrent ? "na projeção" : "no total"} em relação à média de{" "}
+              {formatBRL(analysis.meanTotalCents!, { compact: true })} dos meses anteriores.
+            </p>
+          )}
+        </div>
+        <p className="mt-3 text-sm">
+          <Link href={`${base}/renda`} className="link">
+            {incomeCents ? "Editar renda" : "Informar salário"}
+          </Link>
+        </p>
+      </section>
+
+      <section className="cartao px-5 py-4" aria-label="Anotar gasto">
         <QuickAdd categories={active} today={today} />
       </section>
 
       {reportSlot}
 
-      <section aria-label="Resumo do mês" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="Renda do mês">
-          {incomeCents ? (
-            <>
-              <Value>{formatBRL(incomeCents)}</Value>
-              <Link href={`${base}/renda`} className="link text-sm">
-                Editar
-              </Link>
-            </>
-          ) : (
-            <Link href={`${base}/renda`} className="link">
-              Informar salário →
-            </Link>
-          )}
-        </Tile>
-        <Tile label={isCurrent ? "Gasto até hoje" : "Gasto no mês"}>
-          <Value>{formatBRL(spent)}</Value>
-          <p className="text-sm leading-5 text-grafite">
-            {monthExpenses.length} lançamento{monthExpenses.length === 1 ? "" : "s"}
-          </p>
-        </Tile>
-        <Tile label={isCurrent ? "Sobra até agora" : "Sobra do mês"}>
-          {incomeCents ? (
-            <>
-              <Value danger={left < 0}>{formatBRL(left)}</Value>
-              <p className="text-sm leading-5 text-grafite">{Math.round((spent / incomeCents) * 100)}% da renda gasto</p>
-            </>
-          ) : (
-            <p className="text-sm leading-5 text-grafite">Informe a renda para ver quanto sobra.</p>
-          )}
-        </Tile>
-        <Tile label={isCurrent ? "Projeção do mês" : "Comparação"}>
-          {isCurrent && <Value>{formatBRL(projected)}</Value>}
-          <p className="text-sm leading-5 text-grafite">
-            {vsMean !== null ? (
-              <>
-                <span
-                  className={vsMean > 0.1 ? "font-semibold text-margem" : vsMean < -0.05 ? "font-semibold text-confirmado" : ""}
-                >
-                  {vsMean > 0 ? "+" : ""}
-                  {Math.round(vsMean * 100)}%
-                </span>{" "}
-                vs média de {formatBRL(analysis.meanTotalCents!, { compact: true })}
-              </>
-            ) : (
-              "Sem histórico para comparar ainda."
-            )}
-          </p>
-          {isCurrent && incomeCents > 0 && (
-            <p className={`text-sm leading-5 ${leftProjected < 0 ? "font-semibold text-margem" : "text-grafite"}`}>
-              Sobra projetada: {formatBRL(leftProjected)}
-            </p>
-          )}
-        </Tile>
-      </section>
-
       <section aria-labelledby="atencao-titulo" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="atencao-titulo" className="text-xl font-bold">
+          <h2 id="atencao-titulo" className="text-2xl">
             Onde o dinheiro está escapando
           </h2>
           {insightsHeaderSlot}
@@ -154,10 +153,10 @@ export function DashboardView({
         {analysis.attention.length > 0 ? (
           <ul className="grid gap-3 md:grid-cols-3">
             {analysis.attention.map((c) => (
-              <li key={c.categoryId} className="cartao">
-                <p className="flex items-center justify-between gap-2">
-                  <strong>{c.name}</strong>
-                  <span className="rounded-full border border-margem px-2 text-xs leading-5 font-bold text-margem">
+              <li key={c.categoryId} className="cartao border-l-[3px] border-l-alerta">
+                <p className="flex items-start justify-between gap-2">
+                  <strong className="leading-6">{c.name}</strong>
+                  <span className="valor mt-0.5 shrink-0 rounded-full border border-alerta px-2 text-xs leading-5 font-semibold whitespace-nowrap text-alerta">
                     atenção {c.score}
                   </span>
                 </p>
@@ -166,7 +165,7 @@ export function DashboardView({
                     .sort((a, b) => b.score - a.score)
                     .slice(0, 3)
                     .map((s, i) => (
-                      <li key={i}>{s.summary}</li>
+                      <li key={i}>{withoutPrefix(s.summary, c.name)}</li>
                     ))}
                 </ul>
               </li>
@@ -182,7 +181,7 @@ export function DashboardView({
 
       <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
         <section aria-labelledby="dist-titulo" className="cartao">
-          <h2 id="dist-titulo" className="mb-2 text-lg font-bold">
+          <h2 id="dist-titulo" className="mb-3 text-xl">
             Por categoria
           </h2>
           <CategoryBars
@@ -194,13 +193,13 @@ export function DashboardView({
         </section>
         <div className="flex flex-col gap-6">
           <section aria-labelledby="tend-titulo" className="cartao">
-            <h2 id="tend-titulo" className="mb-2 text-lg font-bold">
+            <h2 id="tend-titulo" className="mb-3 text-xl">
               Últimos 6 meses
             </h2>
             <TrendBars trend={analysis.trend} currentMonth={month} projectedCents={isCurrent ? projected : null} />
           </section>
           <section aria-labelledby="rev-titulo" className="cartao">
-            <h2 id="rev-titulo" className="text-lg font-bold">
+            <h2 id="rev-titulo" className="mb-1 text-xl">
               Fila de revisão
             </h2>
             {reviewCount ? (
@@ -219,7 +218,7 @@ export function DashboardView({
 
       <section aria-labelledby="ultimos-titulo" className="cartao">
         <div className="flex items-center justify-between">
-          <h2 id="ultimos-titulo" className="text-lg font-bold">
+          <h2 id="ultimos-titulo" className="mb-1 text-xl">
             Últimos gastos
           </h2>
           <Link href={`${base}/gastos?mes=${month.slice(0, 7)}`} className="link text-sm">
@@ -240,17 +239,21 @@ export function DashboardView({
   );
 }
 
-function Tile({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="cartao flex flex-col gap-0.5 px-4 py-3">
-      <p className="rotulo leading-6">{label}</p>
-      {children}
-    </div>
-  );
+/** Dentro do card da categoria, o "Delivery: " no começo da frase é redundante. */
+function withoutPrefix(summary: string, name: string) {
+  const rest = summary.startsWith(`${name}: `) ? summary.slice(name.length + 2) : summary;
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-function Value({ children, danger }: { children: React.ReactNode; danger?: boolean }) {
+/** Valor da cédula: "R$" menor, alinhado ao topo dos algarismos. */
+function Money({ cents }: { cents: number }) {
+  const [, sign, digits] = formatBRL(cents).match(/^(-?)\s*R\$\s*(.*)$/) ?? [];
+  if (digits === undefined) return <>{formatBRL(cents)}</>;
   return (
-    <p className={`valor text-2xl leading-8 font-extrabold tracking-tight ${danger ? "text-margem" : ""}`}>{children}</p>
+    <>
+      {sign && <span>−</span>}
+      <span className="moeda">R$</span>
+      {digits}
+    </>
   );
 }

@@ -17,7 +17,7 @@ export function NavLinks({ reviewCount, base = "" }: { reviewCount: number; base
   // Convidado: sem resumos mensais (precisam da IA).
   const links = base ? LINKS.filter((l) => l.href !== "/relatorios") : LINKS;
   return (
-    <ul className="flex gap-1">
+    <ul className="flex gap-5 border-b border-fio">
       {links.map((l) => {
         const href = l.href === "/" ? base || "/" : `${base}${l.href}`;
         const active = l.href === "/" ? pathname === href : pathname.startsWith(href);
@@ -26,14 +26,14 @@ export function NavLinks({ reviewCount, base = "" }: { reviewCount: number; base
             <Link
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold whitespace-nowrap ${
-                active ? "bg-tinta text-folha" : "text-grafite hover:text-tinta"
+              className={`-mb-px inline-flex h-11 items-center gap-1.5 border-b-2 text-sm font-semibold whitespace-nowrap ${
+                active ? "border-tinta text-tinta" : "border-transparent text-grafite hover:border-fio hover:text-tinta"
               }`}
             >
               {l.label}
               {l.href === "/revisar" && reviewCount > 0 && (
                 <span
-                  className={`rounded-full px-1.5 text-xs leading-5 ${active ? "bg-folha text-tinta" : "bg-margem text-white"}`}
+                  className="valor min-w-5 rounded-full bg-alerta px-1.5 text-center text-xs leading-5 text-folha"
                 >
                   {reviewCount}
                   <span className="sr-only"> para revisar</span>

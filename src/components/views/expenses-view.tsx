@@ -82,7 +82,7 @@ export function ExpensesView({
       </form>
 
       <section className="cartao" aria-label="Lista de gastos">
-        <p className="flex justify-between border-b border-pauta pb-2">
+        <p className="flex justify-between border-b border-fio pb-2">
           <span className="text-grafite">
             {expenses.length} gasto{expenses.length === 1 ? "" : "s"} em {monthLabel(month)}
           </span>
@@ -93,7 +93,7 @@ export function ExpensesView({
         ) : (
           [...byDay].map(([day, items]) => (
             <div key={day}>
-              <h2 className="mt-3 flex justify-between text-sm font-bold text-grafite first-letter:uppercase">
+              <h2 className="mt-4 flex justify-between font-sans text-sm font-semibold text-grafite first-letter:uppercase">
                 <span>{dateLabel(day, today)}</span>
                 <span className="valor">{formatBRL(items.reduce((s, e) => s + e.amount_cents, 0))}</span>
               </h2>

@@ -1,32 +1,34 @@
 @import "tailwindcss";
 
 /*
- * Caderneta: o app é o caderninho de contas.
- * Tinta de caneta azul sobre folha pautada; a margem vermelha só aparece
- * para o que pede atenção (erros e, nas próximas fases, categorias em alerta).
+ * Papel-moeda: o app fala de reais, então empresta o vernáculo da cédula.
+ * Fundo de papel de segurança (cinza-esverdeado), tinta de talho-doce
+ * (índigo profundo) e guilhoché. O guilhoché aparece num lugar só: a cédula
+ * do mês no painel. O resto da interface é quieto e plano.
  */
 :root {
-  --papel: #e9eef3;
-  --folha: #ffffff;
-  --tinta: #1d3170;
-  --grafite: #5a6780;
-  --pauta: #b3cae6;
-  --margem: #d23f57;
-  --confirmado: #1f7a55;
-
-  /* Uma linha da pauta: todo o ritmo vertical é múltiplo disso. */
-  --linha: 2rem;
+  --papel: #e8ebe3; /* fundo da página */
+  --folha: #f6f7f2; /* superfícies */
+  --campo: #fcfcfa;
+  --tinta: #251f4f;
+  --grafite: #5b5876;
+  --fio: #c8c9d4;
+  --guilhoche: #8d84c4;
+  --alerta: #a61e3a;
+  --confirmado: #1d6a50;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --papel: #0e1830;
-    --folha: #14213f;
-    --tinta: #dde7f5;
-    --grafite: #93a3bf;
-    --pauta: #263a62;
-    --margem: #ef6b80;
-    --confirmado: #5cc79a;
+    --papel: #121129;
+    --folha: #1b1a38;
+    --campo: #15142f;
+    --tinta: #e4e6f2;
+    --grafite: #a6a4c2;
+    --fio: #36345c;
+    --guilhoche: #6c64ad;
+    --alerta: #f2849a;
+    --confirmado: #6fcfa6;
   }
 }
 
@@ -35,34 +37,46 @@
   --color-folha: var(--folha);
   --color-tinta: var(--tinta);
   --color-grafite: var(--grafite);
-  --color-pauta: var(--pauta);
-  --color-margem: var(--margem);
+  --color-fio: var(--fio);
+  --color-guilhoche: var(--guilhoche);
+  --color-alerta: var(--alerta);
   --color-confirmado: var(--confirmado);
-  --font-sans: var(--font-caderneta);
-  --spacing-linha: var(--linha);
-
-  /* Todo texto corrido assenta numa linha da pauta. */
-  --text-xs--line-height: var(--linha);
-  --text-sm--line-height: var(--linha);
-  --text-base--line-height: var(--linha);
-  --text-lg--line-height: var(--linha);
-  --text-xl--line-height: var(--linha);
+  --font-sans: var(--font-texto);
+  --font-display: var(--font-cedula);
 }
 
 body {
   background: var(--papel);
   color: var(--tinta);
   font-family: var(--font-sans), system-ui, sans-serif;
-  line-height: var(--linha);
+  line-height: 1.55;
+  font-variant-numeric: lining-nums;
+}
+
+@layer base {
+  /* Títulos em Bodoni, como os valores impressos numa cédula. */
+  h1,
+  h2 {
+    font-family: var(--font-display), Georgia, serif;
+    font-optical-sizing: auto;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: 2.25rem;
+  }
 }
 
 /* Valores em R$: algarismos tabulares para alinhar colunas de dinheiro. */
 .valor {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 ::selection {
-  background: var(--pauta);
+  background: color-mix(in oklab, var(--guilhoche) 40%, transparent);
 }
 
 :focus-visible {
@@ -71,75 +85,153 @@ body {
 }
 
 @layer components {
+  /* Superfície padrão: plana, com fio fino. Sem sombra. */
+  .cartao {
+    background: var(--folha);
+    border: 1px solid var(--fio);
+    border-radius: 0.5rem;
+    padding: 1rem 1.25rem;
+  }
+
   /*
-   * Folha pautada com margem vermelha. O conteúdo deve manter line-height
-   * de 1 linha (ou múltiplos) para assentar sobre a pauta.
+   * A cédula do mês. Moldura dupla (fio externo, guilhoché interno) e a
+   * roseta desenhada em SVG por trás do valor.
    */
-  .folha {
+  .cedula {
     position: relative;
-    background-color: var(--folha);
-    background-image:
-      linear-gradient(to right, transparent 3.25rem, var(--margem) 3.25rem, var(--margem) calc(3.25rem + 1px), transparent calc(3.25rem + 1px)),
-      linear-gradient(to bottom, transparent calc(var(--linha) - 1px), var(--pauta) calc(var(--linha) - 1px));
-    background-size: 100% 100%, 100% var(--linha);
-    /* Pauta levemente acima do fundo da linha: o texto parece escrito sobre ela. */
-    background-position: 0 0, 0 -0.375rem;
-    background-repeat: no-repeat, repeat-y;
-    padding: var(--linha) 1.5rem var(--linha) 4.5rem;
-    border-radius: 0.25rem 0.75rem 0.75rem 0.25rem;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--folha);
+    border: 1px solid var(--fio);
+    border-radius: 0.75rem;
+    padding: 1.75rem 1.5rem 1.5rem;
+  }
+
+  .cedula::before {
+    content: "";
+    position: absolute;
+    inset: 0.4rem;
+    border: 1px solid color-mix(in oklab, var(--guilhoche) 55%, transparent);
+    border-radius: 0.5rem;
+    pointer-events: none;
+  }
+
+  .cedula-roseta {
+    position: absolute;
+    z-index: -1;
+    right: -4rem;
+    top: 50%;
+    width: 26rem;
+    height: 26rem;
+    translate: 0 -50%;
+    color: var(--guilhoche);
+    opacity: 0.55;
+  }
+
+  /* Roseta recolhida ao canto, quando há texto ou campos por cima. */
+  .cedula-roseta.canto {
+    right: -7rem;
+    top: -7rem;
+    translate: 0 0;
+    width: 15rem;
+    height: 15rem;
+    opacity: 0.45;
   }
 
   @media (max-width: 40rem) {
-    .folha {
-      background-image:
-        linear-gradient(to right, transparent 1.75rem, var(--margem) 1.75rem, var(--margem) calc(1.75rem + 1px), transparent calc(1.75rem + 1px)),
-        linear-gradient(to bottom, transparent calc(var(--linha) - 1px), var(--pauta) calc(var(--linha) - 1px));
-      padding-left: 2.75rem;
-      padding-right: 1rem;
+    .cedula {
+      padding: 1.5rem 1.25rem 1.25rem;
+    }
+    .cedula-roseta {
+      right: -7rem;
+      top: -7rem;
+      translate: 0 0;
+      width: 15rem;
+      height: 15rem;
+      opacity: 0.45;
     }
   }
 
-  /* Campo escrito direto na pauta: só o sublinhado, mais forte que a linha. */
-  .campo-pauta {
-    height: var(--linha);
+  /* O único movimento automático do app: a roseta é "impressa" ao abrir. */
+  @media (prefers-reduced-motion: no-preference) {
+    .cedula-roseta path {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation: imprimir 1.8s cubic-bezier(0.45, 0, 0.2, 1) forwards;
+    }
+    .cedula-roseta path:nth-child(2) {
+      animation-delay: 120ms;
+    }
+    .cedula-roseta path:nth-child(3) {
+      animation-delay: 240ms;
+    }
+    .cedula-roseta path:nth-child(4) {
+      animation-delay: 360ms;
+    }
+  }
+
+  @keyframes imprimir {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .denominacao {
+    font-family: var(--font-display), Georgia, serif;
+    font-optical-sizing: auto;
+    font-weight: 600;
+    font-size: clamp(3rem, 10vw, 4.75rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: lining-nums;
+  }
+
+  .denominacao .moeda {
+    font-size: 0.42em;
+    font-weight: 500;
+    letter-spacing: 0;
+    margin-right: 0.15em;
+    vertical-align: 0.95em;
+  }
+
+  /* Campo principal do "Anote um gasto": grande, só com o traço de baixo. */
+  .campo-grande {
+    height: 3rem;
     width: 100%;
     background: transparent;
     border: 0;
     border-bottom: 2px solid var(--tinta);
     padding: 0;
     color: var(--tinta);
-    font-size: 1.125rem;
-    line-height: calc(var(--linha) - 2px);
+    font-size: 1.25rem;
   }
 
-  .campo-pauta::placeholder {
+  .campo-grande::placeholder {
     color: var(--grafite);
-    opacity: 0.7;
+    opacity: 0.75;
   }
 
-  .campo-pauta:focus-visible {
+  .campo-grande:focus-visible {
     outline: none;
-    border-bottom-color: var(--margem);
+    border-bottom-color: var(--guilhoche);
+    box-shadow: 0 2px 0 var(--guilhoche);
   }
 
-  /* Superfície lisa (sem pauta) para painéis com conteúdo de alturas variadas. */
-  .cartao {
-    background: var(--folha);
-    border-radius: 0.75rem;
-    padding: 1rem 1.25rem;
-  }
-
-  /* Campo com borda, para formulários compactos fora da pauta. */
+  /* Campo com borda, para formulários compactos. */
   .campo {
     height: 2.5rem;
     width: 100%;
     min-width: 0;
-    background: var(--folha);
-    border: 1px solid var(--pauta);
-    border-radius: 0.5rem;
+    background: var(--campo);
+    border: 1px solid var(--fio);
+    border-radius: 0.375rem;
     padding: 0 0.75rem;
     color: var(--tinta);
     line-height: 2.5rem;
+  }
+
+  .campo:hover {
+    border-color: color-mix(in oklab, var(--tinta) 45%, var(--fio));
   }
 
   .campo:focus-visible {
@@ -147,48 +239,43 @@ body {
     outline-offset: 0;
   }
 
-  .botao {
-    display: inline-flex;
-    height: 2.5rem;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    border-radius: 9999px;
-    background: var(--tinta);
-    padding: 0 1.25rem;
-    font-weight: 600;
-    color: var(--folha);
-    white-space: nowrap;
-    transition: opacity 120ms;
-  }
-
-  .botao:hover {
-    opacity: 0.9;
-  }
-
-  .botao:disabled {
-    opacity: 0.55;
-    cursor: progress;
-  }
-
+  .botao,
   .botao-sec {
     display: inline-flex;
     height: 2.5rem;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border-radius: 9999px;
-    border: 1px solid var(--pauta);
-    padding: 0 1rem;
+    border-radius: 0.375rem;
+    padding: 0 1.125rem;
     font-weight: 600;
-    color: var(--tinta);
     white-space: nowrap;
+    transition:
+      background-color 120ms,
+      border-color 120ms;
+  }
+
+  .botao {
+    background: var(--tinta);
+    color: var(--folha);
+  }
+
+  .botao:hover {
+    background: color-mix(in oklab, var(--tinta) 85%, var(--guilhoche));
+  }
+
+  .botao-sec {
+    border: 1px solid var(--fio);
+    background: var(--folha);
+    color: var(--tinta);
+    padding: 0 0.875rem;
   }
 
   .botao-sec:hover {
     border-color: var(--tinta);
   }
 
+  .botao:disabled,
   .botao-sec:disabled {
     opacity: 0.55;
     cursor: progress;
@@ -198,7 +285,8 @@ body {
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 4px;
-    text-decoration-color: var(--pauta);
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--guilhoche);
   }
 
   .link:hover {
@@ -207,6 +295,7 @@ body {
 
   .rotulo {
     font-size: 0.875rem;
+    line-height: 1.5rem;
     font-weight: 600;
     color: var(--grafite);
   }

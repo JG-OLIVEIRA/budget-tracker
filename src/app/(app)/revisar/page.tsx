@@ -13,7 +13,7 @@ export default function ReviewPage() {
   return (
     <main className="flex flex-col gap-6">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight">Revisar</h1>
+        <h1>Revisar</h1>
         <p className="text-grafite">
           Gastos em que a IA ficou em dúvida e sugestões de categoria nova. Cada correção ensina a IA.
         </p>
@@ -68,7 +68,7 @@ async function ReviewBody() {
     <>
       {proposals.length > 0 && (
         <section aria-labelledby="prop-titulo" className="flex flex-col gap-3">
-          <h2 id="prop-titulo" className="text-xl font-bold">
+          <h2 id="prop-titulo" className="text-2xl">
             Novas categorias sugeridas
           </h2>
           <ul className="flex flex-col gap-3">
@@ -87,7 +87,7 @@ async function ReviewBody() {
 
       {expenses.length > 0 && (
         <section aria-labelledby="gastos-rev-titulo" className="cartao">
-          <h2 id="gastos-rev-titulo" className="text-xl font-bold">
+          <h2 id="gastos-rev-titulo" className="text-2xl">
             Gastos para conferir
           </h2>
           <p className="text-sm text-grafite">Confirme a categoria ou escolha outra na lista.</p>

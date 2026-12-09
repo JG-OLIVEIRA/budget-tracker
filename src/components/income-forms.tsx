@@ -7,7 +7,7 @@ import type { ActionResult } from "@/lib/types";
 function Feedback({ state, ok }: { state: ActionResult | null; ok: string }) {
   if (!state) return null;
   return (
-    <p role={state.ok ? "status" : "alert"} className={`text-sm ${state.ok ? "font-semibold text-confirmado" : "text-margem"}`}>
+    <p role={state.ok ? "status" : "alert"} className={`text-sm ${state.ok ? "font-semibold text-confirmado" : "text-alerta"}`}>
       {state.ok ? ok : state.error}
     </p>
   );
@@ -109,7 +109,7 @@ export function SalaryActions({ id, description }: { id: string; description: st
       )}
       <Feedback state={state} ok="Valor atualizado." />
       {error && (
-        <p role="alert" className="text-sm text-margem">
+        <p role="alert" className="text-sm text-alerta">
           {error}
         </p>
       )}
@@ -122,7 +122,7 @@ export function DeleteIncomeButton({ id, description }: { id: string; descriptio
   const [pending, start] = useTransition();
   return (
     <button
-      className="text-sm font-semibold text-grafite underline-offset-4 hover:text-margem hover:underline"
+      className="text-sm font-semibold text-grafite underline-offset-4 hover:text-alerta hover:underline"
       disabled={pending}
       onClick={() =>
         confirm(`Apagar “${description}” de todos os meses?`) &&

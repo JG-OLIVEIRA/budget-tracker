@@ -51,7 +51,7 @@ export function ManualExpenseForm({ categories, today }: { categories: Category[
       {state && (
         <p
           role={state.ok ? "status" : "alert"}
-          className={`text-sm sm:col-span-2 ${state.ok ? "font-semibold text-confirmado" : "text-margem"}`}
+          className={`text-sm sm:col-span-2 ${state.ok ? "font-semibold text-confirmado" : "text-alerta"}`}
         >
           {state.ok ? (state.data.message ?? "Gasto salvo.") : state.error}
         </p>

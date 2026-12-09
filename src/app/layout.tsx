@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
-import { Schibsted_Grotesk } from "next/font/google";
+import { Bodoni_Moda, Libre_Franklin } from "next/font/google";
 import "./globals.css";
 
-const caderneta = Schibsted_Grotesk({
-  variable: "--font-caderneta",
+/* Texto: Franklin, a gótica dos impressos financeiros. */
+const texto = Libre_Franklin({
+  variable: "--font-texto",
   subsets: ["latin"],
+});
+
+/* Títulos e valores grandes: Bodoni com eixo de tamanho óptico, como numa cédula. */
+const cedula = Bodoni_Moda({
+  variable: "--font-cedula",
+  subsets: ["latin"],
+  axes: ["opsz"],
 });
 
 export const metadata: Metadata = {
@@ -14,7 +22,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${caderneta.variable} h-full antialiased`}>
+    <html lang="pt-BR" className={`${texto.variable} ${cedula.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );

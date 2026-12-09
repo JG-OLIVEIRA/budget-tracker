@@ -11,7 +11,7 @@ export const metadata = { title: "Gastos · Budget Tracker" };
 export default function ExpensesPage({ searchParams }: PageProps<"/gastos">) {
   return (
     <main className="flex flex-col gap-6">
-      <h1 className="text-3xl font-extrabold tracking-tight">Gastos</h1>
+      <h1>Gastos</h1>
       <Suspense fallback={<p className="text-grafite">Carregando gastos…</p>}>
         <ExpensesBody searchParams={searchParams} />
       </Suspense>

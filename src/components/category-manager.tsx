@@ -6,7 +6,7 @@ import type { ActionResult, Category, MerchantRule } from "@/lib/types";
 
 function ErrorText({ state }: { state: ActionResult | null }) {
   return state && !state.ok ? (
-    <p role="alert" className="w-full text-sm text-margem">
+    <p role="alert" className="w-full text-sm text-alerta">
       {state.error}
     </p>
   ) : null;
@@ -59,7 +59,7 @@ export function CategoryItem({
   );
 
   return (
-    <li className={`border-b border-pauta py-2 last:border-b-0 ${category.archived ? "opacity-60" : ""}`}>
+    <li className={`border-b border-fio py-2 last:border-b-0 ${category.archived ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span aria-hidden className="size-3 shrink-0 rounded-[3px]" style={{ background: category.color ?? "#64748b" }} />
         <span className="min-w-0 flex-1">
@@ -185,7 +185,7 @@ export function RuleItem({ rule, categories }: { rule: MerchantRule; categories:
   const [pending, start] = useTransition();
   const cat = categories.find((c) => c.id === rule.category_id);
   return (
-    <li className="border-b border-pauta py-2 last:border-b-0">
+    <li className="border-b border-fio py-2 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="min-w-0 flex-1">
           <span className="font-semibold">{rule.merchant_normalized}</span> → {cat?.name ?? "?"}

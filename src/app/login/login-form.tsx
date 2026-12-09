@@ -21,7 +21,7 @@ export function LoginForm({ error }: { error?: string }) {
 
   return (
     <form action={action} className="flex flex-col">
-      <label htmlFor="email" className="text-sm font-semibold text-grafite">
+      <label htmlFor="email" className="rotulo">
         Seu e-mail
       </label>
       <input
@@ -33,17 +33,17 @@ export function LoginForm({ error }: { error?: string }) {
         placeholder="voce@exemplo.com"
         aria-invalid={message ? true : undefined}
         aria-describedby={message ? "email-erro" : undefined}
-        className="campo-pauta"
+        className="campo-grande"
       />
       {message && (
-        <p id="email-erro" role="alert" className="text-sm font-medium text-margem">
+        <p id="email-erro" role="alert" className="mt-2 text-sm font-medium text-alerta">
           {message}
         </p>
       )}
       <button
         type="submit"
         disabled={pending}
-        className="mt-linha h-linha self-start rounded-full bg-tinta px-5 font-semibold text-folha transition-opacity hover:opacity-90 disabled:opacity-60"
+        className="botao mt-6 self-start"
       >
         {pending ? "Enviando link…" : "Enviar link de acesso"}
       </button>
