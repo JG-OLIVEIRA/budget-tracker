@@ -13,6 +13,9 @@ export type InsightDraft = {
   signalIndexes: number[];
 };
 
+/** Sinais abaixo disso não viram card nem vão para a IA. */
+export const SIGNAL_MIN_SCORE = 15;
+
 const SYSTEM = `Você é um consultor financeiro pessoal, direto e prático, escrevendo em português do Brasil para uma única pessoa que quer gastar menos.
 
 Você recebe agregados do mês e sinais de atenção já calculados. Escreva de 1 a 3 cards de sugestão, priorizando os sinais de maior score.
@@ -44,7 +47,7 @@ export async function generateInsights(input: {
   pastFeedback: { title: string; feedback: string }[];
 }): Promise<InsightDraft[]> {
   const { analysis } = input;
-  const signals = analysis.signals.filter((s) => s.score >= 15).slice(0, 12);
+  const signals = analysis.signals.filter((s) => s.score >= SIGNAL_MIN_SCORE).slice(0, 12);
   if (!signals.length) return [];
 
   const data = {
@@ -124,11 +127,15 @@ export function allowedNumbers(text: string) {
   return new Set(extractNumbers(text));
 }
 
-/** Aceita números pequenos (1–12: meses, "2 pedidos por semana") e qualquer um presente nos dados. */
+/**
+ * Aceita números pequenos (1–12: meses, "2 pedidos por semana") e qualquer um presente nos dados,
+ * com folga de arredondamento: até 0,5 (R$ 450,50 → "R$ 451") ou 1% em valores grandes.
+ * Uma contagem errada por 1 ("18 pedidos" quando são 17) não passa.
+ */
 export function numbersAreGrounded(text: string, allowed: Set<number>) {
   const allowedList = [...allowed];
   return extractNumbers(text).every(
-    (n) => n <= 12 || allowed.has(n) || allowedList.some((a) => Math.abs(a - n) <= Math.max(1, a * 0.01)),
+    (n) => n <= 12 || allowed.has(n) || allowedList.some((a) => Math.abs(a - n) <= Math.max(0.5, a * 0.01)),
   );
 }
 

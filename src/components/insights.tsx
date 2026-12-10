@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { generateReport, insightFeedback, refreshInsights } from "@/app/actions/insights";
+import { generateReport, insightFeedback, refreshInsights, regenerateInsights } from "@/app/actions/insights";
 import { formatBRL } from "@/lib/format";
 import type { Insight, InsightFeedback } from "@/lib/types";
 
@@ -78,8 +78,16 @@ export function InsightsRefresher({ month, enabled }: { month: string; enabled: 
         onClick={() =>
           start(async () => {
             setStatus(null);
-            const res = await refreshInsights(month, true);
-            setStatus(res.ok ? (res.data.generated ? null : "Nenhum sinal novo para comentar.") : res.error);
+            const res = await regenerateInsights(month);
+            setStatus(
+              !res.ok
+                ? res.error
+                : res.data.generated
+                  ? null
+                  : res.data.reason === "em andamento"
+                    ? "Acabei de analisar este mês. Tente de novo em um minuto."
+                    : "Nenhum sinal novo para comentar.",
+            );
           })
         }
       >

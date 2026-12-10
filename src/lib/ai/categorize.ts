@@ -26,13 +26,15 @@ Regras:
 - category: escolha exatamente uma das categorias da lista.
 - confidence: de 0 a 1, o quanto você tem certeza da categoria. Use menos de 0.6 quando o texto for ambíguo.
 - reason: justificativa curta (até 12 palavras) para a categoria.
-- new_category: só quando nenhuma categoria da lista serve bem e uma categoria nova e reutilizável faria sentido (ex.: "Academia"). Nesse caso, use "Outros" em category. Caso contrário, null.
+- new_category: só quando nenhuma categoria da lista serve bem e uma categoria nova e reutilizável faria sentido (ex.: "Academia"). Nesse caso, use a categoria de reserva indicada em category. Caso contrário, null.
 - Os exemplos de correções do usuário mostram como ele categoriza; siga esse padrão quando o gasto for parecido.`;
 
 export async function categorizeWithAi(input: {
   rawText: string;
   today: string;
   categories: string[];
+  /** Nome atual da categoria de reserva ("Outros", se o usuário não renomeou). */
+  fallbackName: string | null;
   fewShots: FewShot[];
 }): Promise<AiCategorization> {
   const categoryNames = input.categories as [string, ...string[]];
@@ -53,6 +55,8 @@ export async function categorizeWithAi(input: {
         .join("\n")}`
     : "";
 
+  const fallback = input.fallbackName ? `\nCategoria de reserva: ${input.fallbackName}` : "";
+
   const response = await anthropic().messages.parse(
     {
       model: CATEGORIZE_MODEL,
@@ -62,7 +66,7 @@ export async function categorizeWithAi(input: {
       messages: [
         {
           role: "user",
-          content: `Hoje é ${input.today}.\nCategorias: ${input.categories.join(" | ")}${examples}\n\nAnotação: ${input.rawText}`,
+          content: `Hoje é ${input.today}.\nCategorias: ${input.categories.join(" | ")}${fallback}${examples}\n\nAnotação: ${input.rawText}`,
         },
       ],
     },

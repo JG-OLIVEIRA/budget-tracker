@@ -4,7 +4,8 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireUser, type Db } from "@/lib/auth";
 import { normalizeMerchant } from "@/lib/parse-local";
-import { recordCorrection } from "@/lib/pipeline";
+import { actionFailure, PG } from "@/lib/action-errors";
+import { recordCorrectionSafely } from "@/lib/pipeline";
 import type { ActionResult } from "@/lib/types";
 
 const uuid = z.uuid();
@@ -14,9 +15,15 @@ const color = z.string().regex(/^#[0-9a-f]{6}$/i, "Cor inválida.");
 /** Paleta para categorias novas; as categorias base já vêm com cor. */
 const NEW_COLORS = ["#0f766e", "#b45309", "#7e22ce", "#be185d", "#1d4ed8", "#15803d", "#c2410c", "#4338ca"];
 
-function duplicateName(message: string) {
-  return /categories_user_name_uq|duplicate key/.test(message);
-}
+const DUPLICATE_NAME = "Já existe uma categoria com esse nome.";
+
+type ResolvedProposal = {
+  expense_id: string;
+  raw_text: string;
+  merchant_normalized: string | null;
+  from_category_id: string | null;
+  to_category_id: string | null;
+};
 
 async function pickColor(db: Db) {
   const { count } = await db.from("categories").select("id", { count: "exact", head: true });
@@ -32,7 +39,8 @@ export async function createCategory(_prev: ActionResult | null, formData: FormD
     .from("categories")
     .insert({ name: parsed.data, color: c.success ? c.data : await pickColor(supabase), origin: "user" });
   if (error) {
-    return { ok: false, error: duplicateName(error.message) ? "Já existe uma categoria com esse nome." : error.message };
+    if (error.code === PG.uniqueViolation) return { ok: false, error: DUPLICATE_NAME };
+    return actionFailure("createCategory", error, "Não foi possível criar a categoria.");
   }
   refresh();
   return { ok: true };
@@ -50,7 +58,8 @@ export async function updateCategory(_prev: ActionResult | null, formData: FormD
     .update({ name: n.data, ...(c.success ? { color: c.data } : {}) })
     .eq("id", id.data);
   if (error) {
-    return { ok: false, error: duplicateName(error.message) ? "Já existe uma categoria com esse nome." : error.message };
+    if (error.code === PG.uniqueViolation) return { ok: false, error: DUPLICATE_NAME };
+    return actionFailure("updateCategory", error, "Não foi possível salvar a categoria.");
   }
   refresh();
   return { ok: true };
@@ -60,7 +69,10 @@ export async function setCategoryArchived(id: string, archived: boolean): Promis
   const { supabase } = await requireUser();
   if (!uuid.safeParse(id).success) return { ok: false, error: "Categoria inválida." };
   const { error } = await supabase.from("categories").update({ archived }).eq("id", id);
-  if (error) return { ok: false, error: error.message };
+  if (error?.code === PG.checkViolation) {
+    return { ok: false, error: "A categoria de reserva (Outros) não pode ser arquivada; ela recebe o que a IA não souber classificar." };
+  }
+  if (error) return actionFailure("setCategoryArchived", error, "Não foi possível arquivar a categoria.");
   refresh();
   return { ok: true };
 }
@@ -73,28 +85,12 @@ export async function mergeCategories(_prev: ActionResult | null, formData: Form
   if (!source.success || !target.success) return { ok: false, error: "Escolha a categoria de destino." };
   if (source.data === target.data) return { ok: false, error: "Escolha uma categoria diferente." };
 
-  const steps = [
-    supabase.from("expenses").update({ category_id: target.data }).eq("category_id", source.data),
-    supabase.from("category_corrections").update({ to_category_id: target.data }).eq("to_category_id", source.data),
-    supabase.from("category_corrections").update({ from_category_id: target.data }).eq("from_category_id", source.data),
-    supabase.from("insights").update({ category_id: target.data }).eq("category_id", source.data),
-  ];
-  for (const step of steps) {
-    const { error } = await step;
-    if (error) return { ok: false, error: `Não foi possível mesclar (${error.message}).` };
+  // Uma transação só (função no banco): ou move tudo e apaga a origem, ou nada muda.
+  const { error } = await supabase.rpc("merge_categories", { p_source: source.data, p_target: target.data });
+  if (error?.code === PG.raised) {
+    return { ok: false, error: "A categoria de reserva (Outros) não pode ser mesclada em outra." };
   }
-  // Regras: a do destino vence se o mesmo estabelecimento tiver as duas.
-  const { data: rules } = await supabase
-    .from("merchant_rules")
-    .select("id, merchant_normalized")
-    .eq("category_id", source.data);
-  for (const r of rules ?? []) {
-    const { error } = await supabase.from("merchant_rules").update({ category_id: target.data }).eq("id", r.id);
-    if (error) await supabase.from("merchant_rules").delete().eq("id", r.id);
-  }
-  // Sinais antigos são recalculados; apagar a origem leva os dela junto (cascade).
-  const { error } = await supabase.from("categories").delete().eq("id", source.data);
-  if (error) return { ok: false, error: `Gastos movidos, mas a categoria não foi apagada (${error.message}).` };
+  if (error) return actionFailure("mergeCategories", error, "Não foi possível mesclar as categorias.");
   refresh();
   return { ok: true };
 }
@@ -115,10 +111,9 @@ export async function saveRule(_prev: ActionResult | null, formData: FormData): 
     ? await supabase.from("merchant_rules").update(row).eq("id", id.data)
     : await supabase.from("merchant_rules").upsert(row, { onConflict: "user_id,merchant_normalized" });
   if (error) {
-    return {
-      ok: false,
-      error: /duplicate key/.test(error.message) ? "Já existe uma regra para esse estabelecimento." : error.message,
-    };
+    if (error.code === PG.uniqueViolation) return { ok: false, error: "Já existe uma regra para esse estabelecimento." };
+    if (error.code === PG.foreignKeyViolation) return { ok: false, error: "Categoria inválida." };
+    return actionFailure("saveRule", error, "Não foi possível salvar a regra.");
   }
   refresh();
   return { ok: true };
@@ -128,112 +123,61 @@ export async function deleteRule(id: string): Promise<ActionResult> {
   const { supabase } = await requireUser();
   if (!uuid.safeParse(id).success) return { ok: false, error: "Regra inválida." };
   const { error } = await supabase.from("merchant_rules").delete().eq("id", id);
-  if (error) return { ok: false, error: error.message };
+  if (error) return actionFailure("deleteRule", error, "Não foi possível excluir a regra.");
   refresh();
   return { ok: true };
 }
 
 // --- Propostas de nova categoria (RF2.4) ------------------------------------
 
-/** Aceita (com o nome sugerido ou renomeado): cria a categoria e move o gasto. */
+/**
+ * Resolve a proposta numa transação (categoria, gasto e status juntos) e depois
+ * registra a correção, que só serve para o aprendizado.
+ */
+async function resolveProposal(
+  db: Db,
+  args: { id: string; acceptName: string | null; categoryId: string | null },
+): Promise<ActionResult> {
+  const { data, error } = await db.rpc("resolve_proposal", {
+    p_id: args.id,
+    p_accept_name: args.acceptName,
+    p_category_id: args.categoryId,
+  });
+  if (error?.code === PG.raised) return { ok: false, error: "Essa proposta já foi resolvida." };
+  if (error?.code === PG.uniqueViolation) return { ok: false, error: DUPLICATE_NAME };
+  if (error?.code === PG.foreignKeyViolation) return { ok: false, error: "Categoria inválida." };
+  if (error) return actionFailure("resolveProposal", error, "Não foi possível resolver a proposta.");
+
+  const moved = ((data ?? []) as ResolvedProposal[])[0];
+  if (moved?.to_category_id && moved.to_category_id !== moved.from_category_id) {
+    // Conta como correção: ensina a IA e pode virar regra.
+    await recordCorrectionSafely(db, {
+      expenseId: moved.expense_id,
+      rawText: moved.raw_text,
+      merchantNormalized: moved.merchant_normalized,
+      fromCategoryId: moved.from_category_id,
+      toCategoryId: moved.to_category_id,
+    });
+  }
+  refresh();
+  return { ok: true };
+}
+
+/** Aceita (com o nome sugerido ou renomeado): cria ou reaproveita a categoria e move o gasto. */
 export async function acceptProposal(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const { supabase } = await requireUser();
   const id = uuid.safeParse(formData.get("id"));
   const n = name.safeParse(formData.get("name"));
   if (!id.success) return { ok: false, error: "Proposta inválida." };
   if (!n.success) return { ok: false, error: n.error.issues[0].message };
-
-  const { data: proposal, error: pErr } = await supabase
-    .from("category_proposals")
-    .select("id, expense_id, status")
-    .eq("id", id.data)
-    .single();
-  if (pErr || proposal.status !== "pending") return { ok: false, error: "Essa proposta já foi resolvida." };
-
-  // Se já existir categoria com o nome, reaproveita (e desarquiva).
-  const { data: existing } = await supabase.from("categories").select("id").ilike("name", n.data.replace(/[%_\\]/g, "\\$&"))
-    .maybeSingle();
-  let categoryId = existing?.id as string | undefined;
-  if (categoryId) {
-    await supabase.from("categories").update({ archived: false }).eq("id", categoryId);
-  } else {
-    const { data: created, error } = await supabase
-      .from("categories")
-      .insert({ name: n.data, origin: "ai", color: await pickColor(supabase) })
-      .select("id")
-      .single();
-    if (error) return { ok: false, error: error.message };
-    categoryId = created.id;
-  }
-
-  if (proposal.expense_id) {
-    const { data: e } = await supabase
-      .from("expenses")
-      .select("raw_text, merchant_normalized, category_id")
-      .eq("id", proposal.expense_id)
-      .single();
-    await supabase
-      .from("expenses")
-      .update({ category_id: categoryId, needs_review: false, ai_confidence: 1 })
-      .eq("id", proposal.expense_id);
-    if (e) {
-      // Conta como correção: ensina a IA e pode virar regra.
-      await recordCorrection(supabase, {
-        expenseId: proposal.expense_id,
-        rawText: e.raw_text,
-        merchantNormalized: e.merchant_normalized,
-        fromCategoryId: e.category_id,
-        toCategoryId: categoryId!,
-      });
-    }
-  }
-  await supabase
-    .from("category_proposals")
-    .update({ status: "accepted", resolved_at: new Date().toISOString() })
-    .eq("id", id.data);
-  refresh();
-  return { ok: true };
+  return resolveProposal(supabase, { id: id.data, acceptName: n.data, categoryId: null });
 }
 
-/** Recusa: o gasto fica em Outros ou na categoria escolhida. */
+/** Recusa: o gasto fica onde está ou vai para a categoria escolhida. */
 export async function rejectProposal(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const { supabase } = await requireUser();
   const id = uuid.safeParse(formData.get("id"));
   const categoryId = z.union([uuid, z.literal("")]).safeParse(formData.get("categoryId") ?? "");
   if (!id.success || !categoryId.success) return { ok: false, error: "Dados inválidos." };
-
-  const { data: proposal, error: pErr } = await supabase
-    .from("category_proposals")
-    .select("expense_id, status")
-    .eq("id", id.data)
-    .single();
-  if (pErr || proposal.status !== "pending") return { ok: false, error: "Essa proposta já foi resolvida." };
-
-  if (proposal.expense_id) {
-    const { data: e } = await supabase
-      .from("expenses")
-      .select("raw_text, merchant_normalized, category_id")
-      .eq("id", proposal.expense_id)
-      .single();
-    const to = categoryId.data || e?.category_id;
-    await supabase
-      .from("expenses")
-      .update({ category_id: to, needs_review: false })
-      .eq("id", proposal.expense_id);
-    if (e && to && to !== e.category_id) {
-      await recordCorrection(supabase, {
-        expenseId: proposal.expense_id,
-        rawText: e.raw_text,
-        merchantNormalized: e.merchant_normalized,
-        fromCategoryId: e.category_id,
-        toCategoryId: to,
-      });
-    }
-  }
-  await supabase
-    .from("category_proposals")
-    .update({ status: "rejected", resolved_at: new Date().toISOString() })
-    .eq("id", id.data);
-  refresh();
-  return { ok: true };
+  return resolveProposal(supabase, { id: id.data, acceptName: null, categoryId: categoryId.data || null });
 }

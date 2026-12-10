@@ -3,8 +3,9 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireUser, type Db } from "@/lib/auth";
+import { actionFailure } from "@/lib/action-errors";
 import { aiEnabled, describeAiError } from "@/lib/ai/client";
-import { generateInsights } from "@/lib/ai/insights";
+import { generateInsights, SIGNAL_MIN_SCORE } from "@/lib/ai/insights";
 import { writeMonthlyReport, type ReportContent, type ReportFacts } from "@/lib/ai/report";
 import { signalFingerprint, type Analysis } from "@/lib/attention";
 import { loadMonthOverview } from "@/lib/data";
@@ -12,22 +13,102 @@ import { addMonths, monthLabel, monthOf, parseMonthParam, todayISO } from "@/lib
 import type { ActionResult, InsightFeedback } from "@/lib/types";
 
 const DAY_MS = 86_400_000;
+/**
+ * Intervalo mínimo entre rodadas, garantido no banco (claim_insight_run): evita duas
+ * chamadas à IA ao mesmo tempo (painel aberto em duas abas) e cliques repetidos no botão.
+ */
+const MIN_INTERVAL = { auto: "5 minutes", manual: "1 minute" } as const;
+
+type RunMode = keyof typeof MIN_INTERVAL;
+type RunResult = ActionResult<{ generated: boolean; reason?: "em cache" | "aguardando" | "em andamento" | "sem sinais" }>;
 
 /**
  * Recalcula os sinais do mês e, se mudou algo relevante (ou passou 1 dia), pede
- * novos cards à IA (RF5.3). Chamado pelo painel ao abrir e pelo botão "atualizar".
+ * novos cards à IA (RF5.3). Chamado pelo painel ao abrir.
  */
-export async function refreshInsights(
-  monthParam: string,
-  force = false,
-): Promise<ActionResult<{ generated: boolean; reason?: string }>> {
+export async function refreshInsights(monthParam: string): Promise<RunResult> {
+  return runInsights(monthParam, "auto");
+}
+
+/** Botão "Atualizar sugestões": ignora o cache, respeitando o intervalo mínimo. */
+export async function regenerateInsights(monthParam: string): Promise<RunResult> {
+  return runInsights(monthParam, "manual");
+}
+
+async function runInsights(monthParam: string, mode: RunMode): Promise<RunResult> {
   const { supabase } = await requireUser();
   const month = parseMonthParam(monthParam);
   if (!month) return { ok: false, error: "Mês inválido." };
   const today = todayISO();
   const { analysis, income } = await loadMonthOverview(supabase, month, today);
 
-  const { data: oldSignals } = await supabase
+  if (mode === "auto") {
+    const skip = await cachedReason(supabase, month, analysis);
+    if (skip) return { ok: true, data: { generated: false, reason: skip } };
+  }
+
+  const claim = await supabase.rpc("claim_insight_run", { p_month: month, p_min_interval: MIN_INTERVAL[mode] });
+  if (claim.error) return actionFailure("claimInsightRun", claim.error, "Não foi possível atualizar as sugestões.");
+  if (!claim.data) return { ok: true, data: { generated: false, reason: "em andamento" } };
+
+  const relevant = analysis.signals.filter((s) => s.score >= SIGNAL_MIN_SCORE);
+  const signalIds = await persistSignals(supabase, month, relevant);
+  if (!signalIds.ok) return signalIds;
+
+  if (!aiEnabled()) {
+    refresh();
+    return { ok: false, error: "Defina ANTHROPIC_API_KEY para gerar sugestões." };
+  }
+  if (!relevant.length) {
+    const cleared = await replaceOpenInsights(supabase, month, []);
+    refresh();
+    return cleared.ok ? { ok: true, data: { generated: false, reason: "sem sinais" } } : cleared;
+  }
+
+  const { data: feedback } = await supabase
+    .from("insights")
+    .select("title, feedback, dismissed")
+    .or("feedback.not.is.null,dismissed.eq.true")
+    .gte("created_at", new Date(Date.now() - 90 * DAY_MS).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  let cards: Awaited<ReturnType<typeof generateInsights>>;
+  try {
+    cards = await generateInsights({
+      analysis,
+      incomeCents: income.totalCents,
+      pastFeedback: (feedback ?? []).map((f) => ({
+        title: f.title,
+        feedback:
+          f.feedback === "useful" ? "útil" : f.feedback === "resolved" ? "já resolvi" : f.dismissed ? "dispensado/não útil" : "não útil",
+      })),
+    });
+  } catch (e) {
+    console.error("Geração de sugestões falhou:", describeAiError(e));
+    return { ok: false, error: "A IA não conseguiu gerar sugestões agora. Tente de novo mais tarde." };
+  }
+
+  // generateInsights numera os sinais na mesma ordem de `relevant`, então o índice serve aqui.
+  const saved = await replaceOpenInsights(
+    supabase,
+    month,
+    cards.map((c) => ({
+      category_id: c.categoryId,
+      title: c.title,
+      body: c.body,
+      estimated_saving_cents: c.estimatedSavingCents,
+      signal_ids: c.signalIndexes.map((i) => signalIds.data[i]).filter((x): x is string => Boolean(x)),
+    })),
+  );
+  if (!saved.ok) return saved;
+  refresh();
+  return { ok: true, data: { generated: true } };
+}
+
+/** Motivo para não rodar agora (painel aberto sem mudança relevante), ou null se deve rodar. */
+async function cachedReason(db: Db, month: string, analysis: Analysis): Promise<"em cache" | "aguardando" | null> {
+  const { data: oldSignals } = await db
     .from("attention_signals")
     .select("type, category_id, score, created_at")
     .eq("month", month);
@@ -37,7 +118,7 @@ export async function refreshInsights(
       (oldSignals ?? []).map((s) => ({ type: s.type, categoryId: s.category_id, score: s.score, summary: "", payload: {} })),
     );
 
-  const { data: last } = await supabase
+  const { data: last } = await db
     .from("insights")
     .select("created_at")
     .eq("month", month)
@@ -53,91 +134,46 @@ export async function refreshInsights(
   const age = lastRun ? Date.now() - lastRun : Infinity;
   const stale = analysis.isCurrentMonth ? age > DAY_MS : !lastRun;
 
-  if (!force && !changed && !stale) return { ok: true, data: { generated: false, reason: "em cache" } };
+  if (!changed && !stale) return "em cache";
   // Mudança relevante gera no máximo uma rodada por hora, para não gastar a cada gasto lançado.
-  if (!force && changed && !stale && age < DAY_MS / 24) {
-    return { ok: true, data: { generated: false, reason: "aguardando" } };
-  }
-
-  const signalIds = await persistSignals(supabase, month, analysis);
-
-  if (!aiEnabled()) {
-    refresh();
-    return { ok: false, error: "Defina ANTHROPIC_API_KEY para gerar sugestões." };
-  }
-  if (!analysis.signals.some((s) => s.score >= 15)) {
-    await clearOpenInsights(supabase, month);
-    refresh();
-    return { ok: true, data: { generated: false, reason: "sem sinais" } };
-  }
-
-  const { data: feedback } = await supabase
-    .from("insights")
-    .select("title, feedback, dismissed")
-    .or("feedback.not.is.null,dismissed.eq.true")
-    .gte("created_at", new Date(Date.now() - 90 * DAY_MS).toISOString())
-    .order("created_at", { ascending: false })
-    .limit(20);
-
-  try {
-    const cards = await generateInsights({
-      analysis,
-      incomeCents: income.totalCents,
-      pastFeedback: (feedback ?? []).map((f) => ({
-        title: f.title,
-        feedback:
-          f.feedback === "useful" ? "útil" : f.feedback === "resolved" ? "já resolvi" : f.dismissed ? "dispensado/não útil" : "não útil",
-      })),
-    });
-    await clearOpenInsights(supabase, month);
-    if (cards.length) {
-      const relevant = analysis.signals.filter((s) => s.score >= 15).slice(0, 12);
-      const { error } = await supabase.from("insights").insert(
-        cards.map((c) => ({
-          month,
-          category_id: c.categoryId,
-          title: c.title,
-          body: c.body,
-          estimated_saving_cents: c.estimatedSavingCents,
-          signal_ids: c.signalIndexes
-            .map((i) => signalIds.get(relevant[i]))
-            .filter((x): x is string => Boolean(x)),
-        })),
-      );
-      if (error) return { ok: false, error: error.message };
-    }
-    refresh();
-    return { ok: true, data: { generated: true } };
-  } catch (e) {
-    console.error("Geração de sugestões falhou:", describeAiError(e));
-    return { ok: false, error: "A IA não conseguiu gerar sugestões agora. Tente de novo mais tarde." };
-  }
+  if (changed && !stale && age < DAY_MS / 24) return "aguardando";
+  return null;
 }
 
-async function persistSignals(db: Db, month: string, analysis: Analysis) {
-  await db.from("attention_signals").delete().eq("month", month);
-  const rows = analysis.signals.filter((s) => s.score >= 15);
-  const ids = new Map<(typeof rows)[number], string>();
-  if (!rows.length) return ids;
-  const { data } = await db
-    .from("attention_signals")
-    .insert(
-      rows.map((s) => ({
-        month,
-        category_id: s.categoryId,
-        type: s.type,
-        score: s.score,
-        payload: { ...s.payload, summary: s.summary },
-      })),
-    )
-    .select("id");
-  (data ?? []).forEach((row, i) => ids.set(rows[i], row.id));
-  return ids;
+/** Troca os sinais do mês numa transação; devolve os ids na mesma ordem de `signals`. */
+async function persistSignals(
+  db: Db,
+  month: string,
+  signals: Analysis["signals"],
+): Promise<ActionResult<string[]>> {
+  const { data, error } = await db.rpc("replace_month_signals", {
+    p_month: month,
+    p_signals: signals.map((s) => ({
+      category_id: s.categoryId,
+      type: s.type,
+      score: s.score,
+      payload: { ...s.payload, summary: s.summary },
+    })),
+  });
+  if (error) return actionFailure("persistSignals", error, "Não foi possível salvar a análise do mês.");
+  const ids: string[] = [];
+  for (const row of (data ?? []) as { signal_ord: number; signal_id: string }[]) ids[row.signal_ord - 1] = row.signal_id;
+  return { ok: true, data: ids };
 }
+
+type CardRow = {
+  category_id: string | null;
+  title: string;
+  body: string;
+  estimated_saving_cents: number | null;
+  signal_ids: string[];
+};
 
 /** Cards sem feedback são substituídos; os com feedback ficam como memória do que já foi dito. */
-async function clearOpenInsights(db: Db, month: string) {
-  await db.from("insights").delete().eq("month", month).is("feedback", null).eq("dismissed", false);
+async function replaceOpenInsights(db: Db, month: string, cards: CardRow[]): Promise<ActionResult> {
+  const { error } = await db.rpc("replace_open_insights", { p_month: month, p_cards: cards });
+  if (error) return actionFailure("replaceOpenInsights", error, "Não foi possível salvar as sugestões.");
+  return { ok: true };
 }
 
 export async function insightFeedback(id: string, feedback: InsightFeedback): Promise<ActionResult> {
@@ -150,7 +186,7 @@ export async function insightFeedback(id: string, feedback: InsightFeedback): Pr
     .from("insights")
     .update({ feedback, dismissed: feedback !== "useful" })
     .eq("id", id);
-  if (error) return { ok: false, error: error.message };
+  if (error) return actionFailure("insightFeedback", error, "Não foi possível registrar sua resposta.");
   refresh();
   return { ok: true };
 }
@@ -212,7 +248,7 @@ export async function generateReport(monthParam: string): Promise<ActionResult> 
       totalCents: c.actualCents,
       share: Math.round((c.actualCents / analysis.totalCents) * 100) / 100,
     })),
-    highlights: analysis.signals.filter((s) => s.score >= 15).slice(0, 5).map((s) => s.summary),
+    highlights: analysis.signals.filter((s) => s.score >= SIGNAL_MIN_SCORE).slice(0, 5).map((s) => s.summary),
   };
 
   let ai: ReportContent["ai"] = null;
@@ -226,7 +262,7 @@ export async function generateReport(monthParam: string): Promise<ActionResult> 
 
   const content: ReportContent = { facts, ai, generatedAt: new Date().toISOString() };
   const { error } = await supabase.from("monthly_reports").upsert({ month, content }, { onConflict: "user_id,month" });
-  if (error) return { ok: false, error: error.message };
+  if (error) return actionFailure("generateReport", error, "Não foi possível salvar o resumo do mês.");
   refresh();
   return ai || !aiEnabled()
     ? { ok: true }

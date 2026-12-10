@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { csvCell } from "@/lib/csv";
 import { todayISO } from "@/lib/format";
+
+const EXPORT_FAILED = "Não foi possível exportar os dados. Tente de novo.";
 
 /** Exporta todos os dados do usuário (RF7): ?formato=csv (gastos) ou ?formato=json (tudo). */
 export async function GET(request: NextRequest) {
@@ -16,18 +19,26 @@ export async function GET(request: NextRequest) {
     supabase.from("categories").select("*").order("name"),
   ]);
   if (expenses.error || categories.error) {
-    return NextResponse.json({ error: expenses.error?.message ?? categories.error?.message }, { status: 500 });
+    const e = expenses.error ?? categories.error;
+    console.error("[exportar]", e?.code, e?.message);
+    return NextResponse.json({ error: EXPORT_FAILED }, { status: 500 });
   }
 
   if (format === "json") {
     const tables = ["incomes", "category_corrections", "merchant_rules", "category_proposals", "insights", "monthly_reports"] as const;
     const rest = await Promise.all(tables.map((t) => supabase.from(t).select("*").limit(100_000)));
+    // Backup incompleto é pior que nenhum: qualquer tabela com erro derruba a exportação.
+    const failed = rest.findIndex((r) => r.error);
+    if (failed >= 0) {
+      console.error("[exportar]", tables[failed], rest[failed].error?.code, rest[failed].error?.message);
+      return NextResponse.json({ error: EXPORT_FAILED }, { status: 500 });
+    }
     const payload: Record<string, unknown> = {
       exported_at: new Date().toISOString(),
       categories: categories.data,
       expenses: expenses.data,
     };
-    tables.forEach((t, i) => (payload[t] = rest[i].data ?? []));
+    tables.forEach((t, i) => (payload[t] = rest[i].data));
     return new NextResponse(JSON.stringify(payload, null, 2), {
       headers: {
         "content-type": "application/json; charset=utf-8",
@@ -63,11 +74,4 @@ export async function GET(request: NextRequest) {
       "cache-control": "no-store",
     },
   });
-}
-
-function csvCell(value: unknown) {
-  let s = String(value ?? "");
-  // Evita injeção de fórmula ao abrir no Excel.
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }

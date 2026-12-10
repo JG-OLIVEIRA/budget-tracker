@@ -20,7 +20,11 @@ export async function requestMagicLink(_prev: LoginState, formData: FormData): P
     return { status: "sent", message: GENERIC_SENT };
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? (await headers()).get("origin") ?? "";
+  const siteUrl = await siteUrlForEmail();
+  if (!siteUrl) {
+    console.error("[requestMagicLink] NEXT_PUBLIC_SITE_URL não definida em produção.");
+    return { status: "error", message: "Não foi possível enviar o link agora. Tente de novo." };
+  }
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email,
@@ -32,4 +36,15 @@ export async function requestMagicLink(_prev: LoginState, formData: FormData): P
     return { status: "error", message: "Não foi possível enviar o link agora. Tente de novo." };
   }
   return { status: "sent", message: GENERIC_SENT };
+}
+
+/**
+ * Base do link do e-mail. Em produção vem só da variável de ambiente: o header
+ * Origin é controlado por quem faz a requisição. Em dev, cai para o Origin.
+ */
+async function siteUrlForEmail() {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configured) return configured.replace(/\/$/, "");
+  if (process.env.NODE_ENV === "production") return null;
+  return (await headers()).get("origin");
 }

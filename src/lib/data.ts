@@ -32,6 +32,9 @@ export async function loadIncomes(db: Db) {
 }
 
 /** Tudo o que o painel de um mês precisa: gastos de 7 meses, categorias, renda e a análise. */
+/** Teto de gastos lidos por painel (7 meses). Acima disso a análise fica parcial. */
+const OVERVIEW_EXPENSE_LIMIT = 5000;
+
 export async function loadMonthOverview(db: Db, month: string, today: string) {
   const [expensesRes, categories, incomes] = await Promise.all([
     db
@@ -41,12 +44,15 @@ export async function loadMonthOverview(db: Db, month: string, today: string) {
       .lte("spent_on", monthEnd(month))
       .order("spent_on", { ascending: false })
       .order("created_at", { ascending: false })
-      .limit(5000),
+      .limit(OVERVIEW_EXPENSE_LIMIT),
     loadCategories(db, { includeArchived: true }),
     loadIncomes(db),
   ]);
   if (expensesRes.error) throw new Error(`Não foi possível carregar os gastos (${expensesRes.error.message}).`);
   const expenses = expensesRes.data as Expense[];
+  if (expenses.length === OVERVIEW_EXPENSE_LIMIT) {
+    console.warn(`[loadMonthOverview] ${OVERVIEW_EXPENSE_LIMIT}+ gastos em 7 meses até ${month}: análise usa só os mais recentes.`);
+  }
 
   const analysis: Analysis = analyze({ month, today, categories, expenses });
   const income = incomeForMonth(incomes, month);

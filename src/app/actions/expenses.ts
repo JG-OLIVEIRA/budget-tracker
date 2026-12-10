@@ -2,14 +2,32 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { requireUser } from "@/lib/auth";
+import { requireUser, type Db } from "@/lib/auth";
 import { isISODate, parseAmountToCents, todayISO } from "@/lib/format";
 import { normalizeMerchant } from "@/lib/parse-local";
-import { analyzeText, bumpRuleHits, recordCorrection, REVIEW_THRESHOLD, type Draft } from "@/lib/pipeline";
+import { actionFailure, PG } from "@/lib/action-errors";
+import { analyzeText, bumpRuleHits, recordCorrectionSafely, REVIEW_THRESHOLD, type Draft } from "@/lib/pipeline";
 import type { ActionResult } from "@/lib/types";
 
 const uuid = z.uuid();
 const MAX_CENTS = 100_000_000; // R$ 1 milhão por lançamento
+const SAVE_FAILED = "Não foi possível salvar o gasto. Tente de novo.";
+
+/** Uma proposta por gasto (índice único no banco): se já houver uma pendente, mantém a existente. */
+async function proposeCategory(db: Db, expenseId: string, proposedName: string) {
+  const { error } = await db.from("category_proposals").insert({ expense_id: expenseId, proposed_name: proposedName });
+  if (error && error.code !== PG.uniqueViolation) console.error("[proposeCategory]", error.code, error.message);
+}
+
+/** Uma proposta de categoria nova perde o sentido quando o usuário escolhe a categoria. */
+async function dropPendingProposals(db: Db, expenseId: string) {
+  const { error } = await db
+    .from("category_proposals")
+    .update({ status: "rejected", resolved_at: new Date().toISOString() })
+    .eq("expense_id", expenseId)
+    .eq("status", "pending");
+  if (error) console.error("[dropPendingProposals]", error.code, error.message);
+}
 
 /** Passo 1 do lançamento: lê o texto e sugere categoria, sem salvar (RF1.2). */
 export async function previewExpense(rawText: string): Promise<ActionResult<Draft>> {
@@ -73,11 +91,13 @@ export async function saveExpense(input: SaveExpenseInput): Promise<ActionResult
     })
     .select("id")
     .single();
-  if (error) return { ok: false, error: `Não foi possível salvar (${error.message}).` };
+  if (error?.code === PG.foreignKeyViolation) return { ok: false, error: "Categoria inválida." };
+  if (error) return actionFailure("saveExpense", error, SAVE_FAILED);
 
+  // Daqui em diante o gasto já está salvo: nada abaixo pode devolver erro.
   let message: string | null = null;
   if (userChose && v.categoryId) {
-    message = await recordCorrection(supabase, {
+    message = await recordCorrectionSafely(supabase, {
       expenseId: expense.id,
       rawText: v.rawText,
       merchantNormalized: v.merchantNormalized,
@@ -85,9 +105,7 @@ export async function saveExpense(input: SaveExpenseInput): Promise<ActionResult
       toCategoryId: v.categoryId,
     });
   } else {
-    if (v.proposedCategory) {
-      await supabase.from("category_proposals").insert({ expense_id: expense.id, proposed_name: v.proposedCategory });
-    }
+    if (v.proposedCategory) await proposeCategory(supabase, expense.id, v.proposedCategory);
     if (v.ruleId) await bumpRuleHits(supabase, v.ruleId);
   }
 
@@ -129,7 +147,8 @@ export async function createExpenseManual(
       ai_confidence: 1,
       ai_reason: "Categoria escolhida por você",
     });
-    if (error) return { ok: false, error: `Não foi possível salvar (${error.message}).` };
+    if (error?.code === PG.foreignKeyViolation) return { ok: false, error: "Categoria inválida." };
+    if (error) return actionFailure("createExpenseManual", error, SAVE_FAILED);
     refresh();
     return { ok: true, data: { message: null } };
   }
@@ -194,10 +213,11 @@ export async function updateExpense(
       ...(changedCategory ? { ai_confidence: 1, ai_reason: "Categoria corrigida por você" } : {}),
     })
     .eq("id", v.id);
-  if (error) return { ok: false, error: `Não foi possível salvar (${error.message}).` };
+  if (error?.code === PG.foreignKeyViolation) return { ok: false, error: "Categoria inválida." };
+  if (error) return actionFailure("updateExpense", error, SAVE_FAILED);
 
   const message = changedCategory
-    ? await recordCorrection(supabase, {
+    ? await recordCorrectionSafely(supabase, {
         expenseId: v.id,
         rawText: before.raw_text,
         merchantNormalized: before.merchant_normalized,
@@ -230,21 +250,17 @@ export async function setExpenseCategory(id: string, categoryId: string): Promis
       ...(before.category_id !== categoryId ? { ai_confidence: 1, ai_reason: "Categoria corrigida por você" } : {}),
     })
     .eq("id", id);
-  if (error) return { ok: false, error: `Não foi possível salvar (${error.message}).` };
+  if (error?.code === PG.foreignKeyViolation) return { ok: false, error: "Categoria inválida." };
+  if (error) return actionFailure("setExpenseCategory", error, SAVE_FAILED);
 
-  const message = await recordCorrection(supabase, {
+  const message = await recordCorrectionSafely(supabase, {
     expenseId: id,
     rawText: before.raw_text,
     merchantNormalized: before.merchant_normalized,
     fromCategoryId: before.category_id,
     toCategoryId: categoryId,
   });
-  // Uma proposta de categoria nova para este gasto perde o sentido.
-  await supabase
-    .from("category_proposals")
-    .update({ status: "rejected", resolved_at: new Date().toISOString() })
-    .eq("expense_id", id)
-    .eq("status", "pending");
+  await dropPendingProposals(supabase, id);
   refresh();
   return { ok: true, data: { message } };
 }
@@ -253,7 +269,7 @@ export async function confirmExpense(id: string): Promise<ActionResult> {
   const { supabase } = await requireUser();
   if (!uuid.safeParse(id).success) return { ok: false, error: "Dados inválidos." };
   const { error } = await supabase.from("expenses").update({ needs_review: false }).eq("id", id);
-  if (error) return { ok: false, error: error.message };
+  if (error) return actionFailure("confirmExpense", error, SAVE_FAILED);
   refresh();
   return { ok: true };
 }
@@ -262,7 +278,7 @@ export async function deleteExpense(id: string): Promise<ActionResult> {
   const { supabase } = await requireUser();
   if (!uuid.safeParse(id).success) return { ok: false, error: "Dados inválidos." };
   const { error } = await supabase.from("expenses").delete().eq("id", id);
-  if (error) return { ok: false, error: `Não foi possível excluir (${error.message}).` };
+  if (error) return actionFailure("deleteExpense", error, "Não foi possível excluir o gasto.");
   refresh();
   return { ok: true };
 }
@@ -288,10 +304,8 @@ export async function recategorizeExpense(id: string): Promise<ActionResult> {
       needs_review: draft.needsReview || (draft.confidence ?? 0) < REVIEW_THRESHOLD,
     })
     .eq("id", id);
-  if (upError) return { ok: false, error: upError.message };
-  if (draft.proposedCategory) {
-    await supabase.from("category_proposals").insert({ expense_id: id, proposed_name: draft.proposedCategory });
-  }
+  if (upError) return actionFailure("recategorizeExpense", upError, SAVE_FAILED);
+  if (draft.proposedCategory) await proposeCategory(supabase, id, draft.proposedCategory);
   refresh();
   return { ok: true };
 }

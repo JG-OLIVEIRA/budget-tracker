@@ -4,7 +4,12 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
 import { addDays, isISODate, monthOf, parseAmountToCents, todayISO } from "@/lib/format";
+import { actionFailure, PG } from "@/lib/action-errors";
 import type { ActionResult } from "@/lib/types";
+
+/** R$ 10 milhões: bem acima de qualquer renda real e longe do limite de integer (2³¹ centavos). */
+const MAX_INCOME_CENTS = 1_000_000_000;
+const SAVE_FAILED = "Não foi possível salvar a renda. Tente de novo.";
 
 const IncomeInput = z.object({
   id: z.union([z.uuid(), z.literal("")]).optional(),
@@ -25,7 +30,7 @@ export async function saveIncome(_prev: ActionResult | null, formData: FormData)
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos." };
   const v = parsed.data;
   const amountCents = parseAmountToCents(v.amount);
-  if (!amountCents || amountCents > 1_000_000_000) return { ok: false, error: "Informe um valor válido, ex.: 4.500,00" };
+  if (!amountCents || amountCents > MAX_INCOME_CENTS) return { ok: false, error: "Informe um valor válido, ex.: 4.500,00" };
 
   const row = {
     description: v.description,
@@ -37,7 +42,10 @@ export async function saveIncome(_prev: ActionResult | null, formData: FormData)
   const { error } = v.id
     ? await supabase.from("incomes").update(row).eq("id", v.id)
     : await supabase.from("incomes").insert(row);
-  if (error) return { ok: false, error: `Não foi possível salvar (${error.message}).` };
+  if (error?.code === PG.checkViolation) {
+    return { ok: false, error: "A data de início não pode ser depois do fim desse salário." };
+  }
+  if (error) return actionFailure("saveIncome", error, SAVE_FAILED);
   refresh();
   return { ok: true };
 }
@@ -50,34 +58,18 @@ export async function changeSalary(_prev: ActionResult | null, formData: FormDat
   const { supabase } = await requireUser();
   const id = z.uuid().safeParse(formData.get("id"));
   const amountCents = parseAmountToCents(String(formData.get("amount") ?? ""));
-  if (!id.success || !amountCents) return { ok: false, error: "Informe o novo valor, ex.: 5.200,00" };
-
-  const { data: current, error } = await supabase
-    .from("incomes")
-    .select("description, received_on, recurring")
-    .eq("id", id.data)
-    .single();
-  if (error || !current.recurring) return { ok: false, error: "Salário não encontrado." };
-
-  const month = monthOf(todayISO());
-  if (current.received_on >= month) {
-    // Começou neste mês: só corrige o valor.
-    const { error: e } = await supabase.from("incomes").update({ amount_cents: amountCents }).eq("id", id.data);
-    if (e) return { ok: false, error: e.message };
-  } else {
-    const { error: e1 } = await supabase
-      .from("incomes")
-      .update({ ended_on: addDays(month, -1) })
-      .eq("id", id.data);
-    if (e1) return { ok: false, error: e1.message };
-    const { error: e2 } = await supabase.from("incomes").insert({
-      description: current.description,
-      amount_cents: amountCents,
-      received_on: month,
-      recurring: true,
-    });
-    if (e2) return { ok: false, error: e2.message };
+  if (!id.success || !amountCents || amountCents > MAX_INCOME_CENTS) {
+    return { ok: false, error: "Informe o novo valor, ex.: 5.200,00" };
   }
+
+  // Encerrar o atual e abrir o novo acontece numa transação só, no banco.
+  const { error } = await supabase.rpc("change_salary", {
+    p_id: id.data,
+    p_amount_cents: amountCents,
+    p_month: monthOf(todayISO()),
+  });
+  if (error?.code === PG.notFound) return { ok: false, error: "Salário não encontrado." };
+  if (error) return actionFailure("changeSalary", error, SAVE_FAILED);
   refresh();
   return { ok: true };
 }
@@ -93,7 +85,7 @@ export async function endIncome(id: string): Promise<ActionResult> {
     current && current.received_on >= month
       ? await supabase.from("incomes").delete().eq("id", id)
       : await supabase.from("incomes").update({ ended_on: addDays(month, -1) }).eq("id", id);
-  if (error) return { ok: false, error: error.message };
+  if (error) return actionFailure("endIncome", error, SAVE_FAILED);
   refresh();
   return { ok: true };
 }
@@ -102,7 +94,7 @@ export async function deleteIncome(id: string): Promise<ActionResult> {
   const { supabase } = await requireUser();
   if (!z.uuid().safeParse(id).success) return { ok: false, error: "Dados inválidos." };
   const { error } = await supabase.from("incomes").delete().eq("id", id);
-  if (error) return { ok: false, error: error.message };
+  if (error) return actionFailure("deleteIncome", error, "Não foi possível excluir a renda.");
   refresh();
   return { ok: true };
 }

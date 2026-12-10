@@ -25,18 +25,21 @@ export type Draft = {
   proposedCategory: string | null;
 };
 
-export async function activeCategories(db: Db): Promise<Category[]> {
+type PipelineCategory = Category & { is_fallback: boolean };
+
+export async function activeCategories(db: Db): Promise<PipelineCategory[]> {
   const { data, error } = await db
     .from("categories")
-    .select(CATEGORY_COLUMNS)
+    .select(`${CATEGORY_COLUMNS}, is_fallback`)
     .eq("archived", false)
     .order("name");
   if (error) throw new Error(`categorias: ${error.message}`);
-  return data as Category[];
+  return data as PipelineCategory[];
 }
 
-export function fallbackCategory(categories: Category[]) {
-  return categories.find((c) => c.name.toLowerCase() === "outros") ?? null;
+/** A categoria de reserva ("Outros" por padrão) é marcada no banco e pode ter sido renomeada. */
+export function fallbackCategory(categories: PipelineCategory[]) {
+  return categories.find((c) => c.is_fallback) ?? null;
 }
 
 async function findRule(db: Db, keys: string[], categories: Category[]) {
@@ -87,6 +90,7 @@ export async function analyzeText(db: Db, rawText: string, today: string): Promi
         rawText,
         today,
         categories: categories.map((c) => c.name),
+        fallbackName: outros?.name ?? null,
         fewShots: (fewShots ?? []) as { raw_text: string; category_name: string }[],
       });
       const merchantNormalized = normalizeMerchant(ai.merchant) ?? merchantKeyFor(local.merchantKeys);
@@ -199,9 +203,25 @@ export async function recordCorrection(
   return `Daqui pra frente, “${capitalize(merchant)}” vai direto para ${cat?.name ?? "essa categoria"}.`;
 }
 
+/**
+ * Mesma coisa que recordCorrection, mas para quando o gasto já foi salvo: uma falha
+ * ao aprender não pode virar erro na tela (o usuário tentaria de novo e duplicaria).
+ */
+export async function recordCorrectionSafely(
+  db: Db,
+  input: Parameters<typeof recordCorrection>[1],
+): Promise<string | null> {
+  try {
+    return await recordCorrection(db, input);
+  } catch (error) {
+    console.error("[recordCorrection]", error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
 export async function bumpRuleHits(db: Db, ruleId: string) {
-  const { data } = await db.from("merchant_rules").select("hits").eq("id", ruleId).single();
-  if (data) await db.from("merchant_rules").update({ hits: data.hits + 1 }).eq("id", ruleId);
+  const { error } = await db.rpc("bump_rule_hits", { p_rule_id: ruleId });
+  if (error) console.error("[bumpRuleHits]", error.code, error.message);
 }
 
 function capitalize(s: string) {
