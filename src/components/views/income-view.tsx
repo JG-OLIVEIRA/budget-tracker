@@ -2,7 +2,7 @@ import Link from "next/link";
 import { incomeForMonth } from "@/lib/income";
 import { dateLabel, formatBRL, monthLabel, monthOf } from "@/lib/format";
 import type { Income } from "@/lib/types";
-import { DeleteIncomeButton, IncomeForm, SalaryActions } from "../income-forms";
+import { DeleteIncomeButton, IncomeForm, PayDayEditor, SalaryActions } from "../income-forms";
 
 /** Renda: salário recorrente e entradas avulsas, com o resumo do mês atual. */
 export function IncomeView({
@@ -55,6 +55,7 @@ export function IncomeView({
                   <p className="font-semibold">{s.description}</p>
                   <p className="valor font-display text-[1.75rem] leading-tight font-semibold">{formatBRL(s.amount_cents)}</p>
                   <p className="text-sm text-grafite">Todo mês, desde {monthLabel(s.received_on).toLowerCase()}</p>
+                  <PayDayEditor id={s.id} payDay={s.pay_day ?? null} />
                 </div>
                 <SalaryActions id={s.id} description={s.description} />
               </li>
@@ -64,8 +65,8 @@ export function IncomeView({
         <div>
           <p className="mb-2 text-sm text-grafite">
             {salaries.length
-              ? "Tem mais de uma fonte fixa (ex.: dois empregos, pensão)? Adicione aqui:"
-              : "Informe o valor que cai na conta por mês. Ele passa a contar em todos os meses a partir de quando você escolher."}
+              ? "Recebe em partes (ex.: dia 15 e dia 30) ou tem outra fonte fixa? Adicione cada parte aqui, com o dia em que cai:"
+              : "Informe o valor que cai na conta e o dia. Recebe em partes (ex.: dia 15 e dia 30)? Cadastre uma de cada vez."}
           </p>
           <IncomeForm recurring today={today} />
         </div>

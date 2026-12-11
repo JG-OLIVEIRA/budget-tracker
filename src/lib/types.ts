@@ -34,6 +34,8 @@ export type Income = {
   received_on: string;
   recurring: boolean;
   ended_on: string | null;
+  /** Dia do mês em que o salário cai (1–31). Null = não informado; vale como dia 1. */
+  pay_day: number | null;
 };
 
 export type MerchantRule = {
@@ -71,4 +73,4 @@ export type ActionResult<T = undefined> =
 export const EXPENSE_COLUMNS =
   "id, raw_text, description, merchant, merchant_normalized, amount_cents, spent_on, category_id, ai_confidence, ai_reason, needs_review, payment_method, created_at";
 export const CATEGORY_COLUMNS = "id, name, icon, color, origin, archived";
-export const INCOME_COLUMNS = "id, description, amount_cents, received_on, recurring, ended_on";
+export const INCOME_COLUMNS = "id, description, amount_cents, received_on, recurring, ended_on, pay_day";

@@ -20,6 +20,7 @@ export const serverApi = {
   recategorizeExpense: expenses.recategorizeExpense,
   saveIncome: incomes.saveIncome,
   changeSalary: incomes.changeSalary,
+  setPayDay: incomes.setPayDay,
   endIncome: incomes.endIncome,
   deleteIncome: incomes.deleteIncome,
   createCategory: categories.createCategory,

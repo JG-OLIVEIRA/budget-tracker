@@ -5,6 +5,8 @@ import type { Category, Expense } from "@/lib/types";
 import { QuickAdd } from "../quick-add";
 import { CategoryBars, TrendBars } from "../charts";
 import { ExpenseRow } from "../expense-row";
+import { WeeklyLimitCard } from "../weekly-limit";
+import type { WeeklyBudget } from "@/lib/weekly";
 
 /**
  * Painel do mês. Puro: recebe os dados prontos, para servir ao modo logado
@@ -19,6 +21,7 @@ export function DashboardView({
   incomeCents,
   monthExpenses,
   analysis,
+  weekly,
   reviewCount,
   reportSlot,
   insightsSlot,
@@ -32,6 +35,8 @@ export function DashboardView({
   incomeCents: number;
   monthExpenses: Expense[];
   analysis: Analysis;
+  /** Limite semanal do ciclo de pagamento atual (null sem renda). Só aparece no mês atual. */
+  weekly: WeeklyBudget | null;
   reviewCount: number;
   reportSlot?: React.ReactNode;
   insightsSlot?: React.ReactNode;
@@ -128,6 +133,8 @@ export function DashboardView({
           </Link>
         </p>
       </section>
+
+      {isCurrent && weekly && <WeeklyLimitCard budget={weekly} base={base} />}
 
       <section className="cartao" aria-label="Anotar gasto">
         <QuickAdd categories={active} today={today} />

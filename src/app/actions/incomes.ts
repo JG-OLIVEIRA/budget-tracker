@@ -11,6 +11,11 @@ import type { ActionResult } from "@/lib/types";
 const MAX_INCOME_CENTS = 1_000_000_000;
 const SAVE_FAILED = "Não foi possível salvar a renda. Tente de novo.";
 
+/** Dia do pagamento: campo vazio = não informado. */
+const PayDay = z
+  .union([z.literal(""), z.coerce.number().int().min(1).max(31)], { error: "Dia do pagamento vai de 1 a 31." })
+  .transform((v) => (v === "" ? null : v));
+
 const IncomeInput = z.object({
   id: z.union([z.uuid(), z.literal("")]).optional(),
   description: z.string().trim().min(1, "Dê um nome, ex.: Salário").max(80),
@@ -21,6 +26,7 @@ const IncomeInput = z.object({
     .transform((s) => (/^\d{4}-\d{2}$/.test(s) ? `${s}-01` : s))
     .refine(isISODate, "Data inválida."),
   recurring: z.enum(["on", "off"]).optional(),
+  payDay: PayDay.optional(),
 });
 
 /** Cria ou edita uma renda. "Recorrente" = salário que vale todo mês a partir da data. */
@@ -38,6 +44,7 @@ export async function saveIncome(_prev: ActionResult | null, formData: FormData)
     // Salário vale pelo mês inteiro: guarda a partir do dia 1.
     received_on: v.recurring === "on" ? monthOf(v.receivedOn) : v.receivedOn,
     recurring: v.recurring === "on",
+    pay_day: v.recurring === "on" ? (v.payDay ?? null) : null,
   };
   const { error } = v.id
     ? await supabase.from("incomes").update(row).eq("id", v.id)
@@ -70,6 +77,18 @@ export async function changeSalary(_prev: ActionResult | null, formData: FormDat
   });
   if (error?.code === PG.notFound) return { ok: false, error: "Salário não encontrado." };
   if (error) return actionFailure("changeSalary", error, SAVE_FAILED);
+  refresh();
+  return { ok: true };
+}
+
+/** Muda só o dia em que o salário cai. Não mexe no histórico de valores. */
+export async function setPayDay(id: string, day: string): Promise<ActionResult> {
+  const { supabase } = await requireUser();
+  const payDay = PayDay.safeParse(day.trim());
+  if (!z.uuid().safeParse(id).success) return { ok: false, error: "Dados inválidos." };
+  if (!payDay.success) return { ok: false, error: "Dia do pagamento vai de 1 a 31." };
+  const { error } = await supabase.from("incomes").update({ pay_day: payDay.data }).eq("id", id).eq("recurring", true);
+  if (error) return actionFailure("setPayDay", error, SAVE_FAILED);
   refresh();
   return { ok: true };
 }

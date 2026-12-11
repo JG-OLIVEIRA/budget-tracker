@@ -62,6 +62,11 @@ const ATTENTION_MIN_SCORE = 30;
 /** Gastos que costumam acontecer uma vez por mês: projetar linearmente exagera. */
 const FIXED_NAMES = ["moradia", "contas & serviços", "assinaturas", "educação"];
 
+/** Categoria de gasto fixo pelo nome (aluguel, contas, assinaturas, escola). */
+export function isFixedCategoryName(name: string) {
+  return FIXED_NAMES.includes(name.toLowerCase());
+}
+
 const brl = (c: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(c / 100);
 
@@ -122,7 +127,7 @@ export function analyze(input: {
     const mu = historyMonths ? mean(hist) : null;
     const sd = historyMonths ? stdev(hist) : null;
     const isFixed =
-      FIXED_NAMES.includes(cat.name.toLowerCase()) ||
+      isFixedCategoryName(cat.name) ||
       (historyMonths >= 2 && mean(histCounts) <= 1.2);
 
     // Projeção: fixos ficam no que já foi pago; variáveis misturam o ritmo do mês

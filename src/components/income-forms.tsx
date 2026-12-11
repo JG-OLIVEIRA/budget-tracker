@@ -24,7 +24,11 @@ export function IncomeForm({ recurring, today }: { recurring: boolean; today: st
   }, null);
 
   return (
-    <form ref={formRef} action={action} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto]">
+    <form
+      ref={formRef}
+      action={action}
+      className={`grid gap-3 ${recurring ? "sm:grid-cols-[2fr_1fr_1fr_6rem_auto]" : "sm:grid-cols-[2fr_1fr_1fr_auto]"}`}
+    >
       {recurring && <input type="hidden" name="recurring" value="on" />}
       <label className="flex flex-col">
         <span className="rotulo">{recurring ? "Nome" : "De onde veio"}</span>
@@ -38,7 +42,7 @@ export function IncomeForm({ recurring, today }: { recurring: boolean; today: st
         />
       </label>
       <label className="flex flex-col">
-        <span className="rotulo">{recurring ? "Valor líquido por mês" : "Valor"} (R$)</span>
+        <span className="rotulo">{recurring ? "Valor líquido" : "Valor"} (R$)</span>
         <input name="amount" className="campo valor" inputMode="decimal" placeholder="0,00" required />
       </label>
       <label className="flex flex-col">
@@ -51,12 +55,18 @@ export function IncomeForm({ recurring, today }: { recurring: boolean; today: st
           required
         />
       </label>
+      {recurring && (
+        <label className="flex flex-col">
+          <span className="rotulo">Cai dia</span>
+          <input name="payDay" type="number" min={1} max={31} className="campo valor" placeholder="5" />
+        </label>
+      )}
       <div className="flex items-end">
         <button className="botao w-full" disabled={pending}>
           {pending ? "Salvando…" : recurring ? "Salvar salário" : "Adicionar"}
         </button>
       </div>
-      <div className="sm:col-span-4">
+      <div className={recurring ? "sm:col-span-5" : "sm:col-span-4"}>
         <Feedback state={state} ok={recurring ? "Salário salvo. Ele conta em todo mês a partir de agora." : "Entrada adicionada."} />
       </div>
     </form>
@@ -133,5 +143,62 @@ export function DeleteIncomeButton({ id, description }: { id: string; descriptio
     >
       {pending ? "Apagando…" : "Apagar"}
     </button>
+  );
+}
+
+/** Dia em que o salário cai. Muda só o dia, sem mexer no histórico de valores. */
+export function PayDayEditor({ id, payDay }: { id: string; payDay: number | null }) {
+  const { api } = useApi();
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+
+  if (!editing) {
+    return (
+      <p className="text-sm text-grafite">
+        {payDay ? `Cai todo dia ${payDay}.` : "Dia do pagamento não informado."}{" "}
+        <button className="link" onClick={() => setEditing(true)}>
+          {payDay ? "Mudar dia" : "Informar dia"}
+        </button>
+      </p>
+    );
+  }
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      action={(fd) =>
+        start(async () => {
+          const res = await api.setPayDay(id, String(fd.get("payDay") ?? ""));
+          if (res.ok) {
+            setEditing(false);
+            setError(null);
+          } else setError(res.error);
+        })
+      }
+    >
+      <label className="flex flex-col">
+        <span className="rotulo">Cai dia</span>
+        <input
+          name="payDay"
+          type="number"
+          min={1}
+          max={31}
+          defaultValue={payDay ?? ""}
+          className="campo valor w-24"
+          autoFocus
+        />
+      </label>
+      <button className="botao h-9 text-sm" disabled={pending}>
+        {pending ? "Salvando…" : "Salvar"}
+      </button>
+      <button type="button" className="botao-sec h-9 text-sm" onClick={() => setEditing(false)}>
+        Cancelar
+      </button>
+      {error && (
+        <p role="alert" className="w-full text-sm text-alerta">
+          {error}
+        </p>
+      )}
+    </form>
   );
 }

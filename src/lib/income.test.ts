@@ -9,6 +9,7 @@ const salary = (over: Partial<Income>): Income => ({
   received_on: "2026-06-01",
   recurring: true,
   ended_on: null,
+  pay_day: null,
   ...over,
 });
 

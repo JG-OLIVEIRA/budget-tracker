@@ -25,6 +25,13 @@ function attempt<T>(fn: () => T): T | { ok: false; error: string } {
   }
 }
 
+/** "" = não informado (null); fora de 1–31 = inválido (undefined). */
+function parsePayDay(v: string): number | null | undefined {
+  if (!v) return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : undefined;
+}
+
 function sameName(a: string, b: string) {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
@@ -262,7 +269,9 @@ export const guestApi: Api = {
       let receivedOn = field(fd, "receivedOn");
       if (/^\d{4}-\d{2}$/.test(receivedOn)) receivedOn = `${receivedOn}-01`;
       const recurring = field(fd, "recurring") === "on";
+      const payDay = parsePayDay(field(fd, "payDay"));
       if (!description) return fail("Dê um nome, ex.: Salário");
+      if (payDay === undefined) return fail("Dia do pagamento vai de 1 a 31.");
       if (!amountCents || amountCents > 1_000_000_000) return fail("Informe um valor válido, ex.: 4.500,00");
       if (!isISODate(receivedOn)) return fail("Data inválida.");
       updateGuestState((s) => ({
@@ -275,6 +284,7 @@ export const guestApi: Api = {
             received_on: recurring ? monthOf(receivedOn) : receivedOn,
             recurring,
             ended_on: null,
+            pay_day: recurring ? payDay : null,
           },
           ...s.incomes,
         ],
@@ -296,11 +306,30 @@ export const guestApi: Api = {
           : {
               ...s,
               incomes: [
-                { id: newId(), description: current.description, amount_cents: amountCents, received_on: month, recurring: true, ended_on: null },
+                {
+                  id: newId(),
+                  description: current.description,
+                  amount_cents: amountCents,
+                  received_on: month,
+                  recurring: true,
+                  ended_on: null,
+                  pay_day: current.pay_day ?? null,
+                },
                 ...s.incomes.map((i) => (i.id === id ? { ...i, ended_on: addDays(month, -1) } : i)),
               ],
             },
       );
+      return ok();
+    }),
+
+  setPayDay: async (id, day) =>
+    attempt(() => {
+      const payDay = parsePayDay(day.trim());
+      if (payDay === undefined) return fail("Dia do pagamento vai de 1 a 31.");
+      updateGuestState((s) => ({
+        ...s,
+        incomes: s.incomes.map((i) => (i.id === id && i.recurring ? { ...i, pay_day: payDay } : i)),
+      }));
       return ok();
     }),
 

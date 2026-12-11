@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { analyze } from "@/lib/attention";
 import { addMonths, monthEnd, monthOf, parseMonthParam, todayISO } from "@/lib/format";
 import { incomeForMonth } from "@/lib/income";
+import { weeklyBudget } from "@/lib/weekly";
 import { useGuestState } from "@/lib/guest/store";
 import { DashboardView } from "@/components/views/dashboard-view";
 import { GuestLoading } from "./loading-state";
@@ -42,6 +43,10 @@ function Body() {
       monthExpenses,
       analysis: analyze({ month, today, categories: state.categories, expenses: windowExpenses }),
       incomeCents: incomeForMonth(state.incomes, month).totalCents,
+      weekly:
+        month === currentMonth
+          ? weeklyBudget({ today, incomes: state.incomes, categories: state.categories, expenses: windowExpenses })
+          : null,
     };
   }, [state, mes]);
 
@@ -57,6 +62,7 @@ function Body() {
       incomeCents={view.incomeCents}
       monthExpenses={view.monthExpenses}
       analysis={view.analysis}
+      weekly={view.weekly}
       reviewCount={view.monthExpenses.filter((e) => e.needs_review).length}
       insightsSlot={
         <p className="text-sm text-grafite">

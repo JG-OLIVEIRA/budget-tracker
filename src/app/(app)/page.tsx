@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { aiEnabled } from "@/lib/ai/client";
 import { loadMonthOverview } from "@/lib/data";
 import { addMonths, monthLabel, monthOf, parseMonthParam, todayISO } from "@/lib/format";
+import { weeklyBudget } from "@/lib/weekly";
 import type { Insight } from "@/lib/types";
 import { InsightCard, InsightsRefresher, ReportButton } from "@/components/insights";
 import { LoadError } from "@/components/load-error";
@@ -33,7 +34,7 @@ async function DashboardBody({ searchParams }: Pick<PageProps<"/">, "searchParam
   } catch (e) {
     return <LoadError error={e} />;
   }
-  const { categories, income, monthExpenses, analysis, expenses } = overview;
+  const { categories, incomes, income, monthExpenses, analysis, expenses } = overview;
 
   const [insightsRes, reportRes, proposalsRes] = await Promise.all([
     supabase
@@ -64,6 +65,7 @@ async function DashboardBody({ searchParams }: Pick<PageProps<"/">, "searchParam
       incomeCents={income.totalCents}
       monthExpenses={monthExpenses}
       analysis={analysis}
+      weekly={isCurrent ? weeklyBudget({ today, incomes, categories, expenses }) : null}
       reviewCount={reviewCount}
       reportSlot={
         (autoReport || reports.has(prevMonth)) &&
